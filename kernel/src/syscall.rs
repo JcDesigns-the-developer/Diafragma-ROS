@@ -225,6 +225,9 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             kdec(fraction);
             kputs(b" seconds\n");
             kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
+        } else if s == b"mounts" {
+            kputs(b"mounted filesystems: "); kdec(crate::vfs::mount_count() as u64); kputs(b"\n");
+            kputs(b"/ -> page-backed RAMFS (flat namespace)\n");
         } else if s == b"input" {
             kputs(b"keyboard queue dropped (kernel): "); kdec(crate::ps2::dropped_kernel()); kputs(b"\n");
             kputs(b"keyboard queue dropped (user): "); kdec(crate::ps2::dropped_user()); kputs(b"\n");
@@ -266,13 +269,13 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
         } else if s == b"touch" {
             kputs(b"usage: touch <name> :3\n");
         } else if s.starts_with(b"touch ") {
-            let fd = crate::ramfs::create(&s[6..]);
+            let fd = crate::vfs::create(&s[6..]);
             if fd == u64::MAX { kputs(b"sorry fam i cannot create that :c\n"); }
             else { crate::ramfs::close(fd); kputs(b"oh shit something happend :D\n"); }
         } else if s == b"rm" {
             kputs(b"usage for rm is rm <name> to delete file or folder\n");
         } else if s.starts_with(b"rm ") {
-            if crate::ramfs::unlink(&s[3..]) == u64::MAX { kputs(b"no such file found :(\n"); }
+            if crate::vfs::unlink(&s[3..]) == u64::MAX { kputs(b"no such file found :(\n"); }
             else { kputs(b"bye bye file it is now gone :3\n"); }
         } else if s == b"write" {
             kputs(b"you can write to a file with this command by doing: write <name of file> <the text you want in the file> :3\n");
@@ -283,7 +286,7 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             if sp == 0 || sp >= rest.len() {
                 kputs(b"usage: write <name of file> < text in the file>\n");
             } else {
-                let fd = crate::ramfs::create(&rest[..sp]);
+                let fd = crate::vfs::create(&rest[..sp]);
                 if fd == u64::MAX {
                     kputs(b"nuh uh i cannot create that for ya :c\n");
                 } else {
@@ -298,7 +301,7 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
         } else if s == b"cat" {
             kputs(b"usage is: cat <name> :3\n");
         } else if s.starts_with(b"cat ") {
-            let fd = crate::ramfs::open(&s[4..]); //kernel opens it ring3 only ever sends text i think
+            let fd = crate::vfs::open(&s[4..]); //kernel opens it ring3 only ever sends text i think
             if fd == u64::MAX {
                 kputs(b"no such file found :c\n");
             } else {
@@ -331,7 +334,7 @@ fn do_open(ptr: u64, len: u64) -> u64 {
             if b >= 0x80 { return u64::MAX; } //ascii names no wierd chinease bytes please
             kbuf[i] = b;
         }
-        crate::ramfs::open(&kbuf[..len as usize])
+        crate::vfs::open(&kbuf[..len as usize])
     }
 }
 
@@ -395,13 +398,13 @@ fn do_close(fd: u64) -> u64 { crate::ramfs::close(fd) }
 fn do_create(ptr: u64, len: u64) -> u64 {
     let mut kbuf = [0u8; 256];
     if !copy_name(ptr, len, &mut kbuf) { return u64::MAX; }
-    crate::ramfs::create(&kbuf[..len as usize])
+    crate::vfs::create(&kbuf[..len as usize])
 }
 
 fn do_unlink(ptr: u64, len: u64) -> u64 {
     let mut kbuf = [0u8; 256];
     if !copy_name(ptr, len, &mut kbuf) { return u64::MAX; }
-    crate::ramfs::unlink(&kbuf[..len as usize])
+    crate::vfs::unlink(&kbuf[..len as usize])
 }
 
 pub extern "C" fn syscall_handler(num: u64, a: u64, b: u64, c: u64) -> u64 {
