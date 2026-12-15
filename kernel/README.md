@@ -24,6 +24,8 @@ The current source includes:
 - Experimental ring-3 user code and user page marking.
 - A basic kernel-owned command path.
 
+The current diagnostic command path exposes `cpu`, `pci`/`lspci`, `uptime`, `heap`, `fs`, `input`, and `mounts`, alongside the existing memory and RAMFS commands. These are kernel diagnostics, not a finished user-facing shell.
+
 These are early kernel experiments. CPU feature detection is informational only; optional features are not enabled until their architectural state is managed. PCI discovery does not yet claim devices or start drivers. These foundations do not yet constitute a secure or general-purpose process environment.
 
 ## Synchronization contract
