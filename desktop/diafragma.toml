@@ -1,0 +1,55 @@
+# Diafragma native desktop configuration.
+# Parsed by Diafragma Desktop; not a Hyprland or Wayland compositor config.
+
+[appearance]
+theme = "midnight"
+font = "Noto Sans"
+font_size = 10
+corner_radius = 8
+border_width = 1
+animations = true
+blur = false
+
+[colors]
+background = "#14131B"
+surface = "#1D1B27"
+border = "#393448"
+text = "#F1EAF5"
+muted = "#A49AAF"
+accent = "#E8A9C8"
+accent_secondary = "#BDA9E8"
+success = "#A5D6CE"
+danger = "#E49AAB"
+warning = "#E8D5A6"
+
+[windows]
+default_mode = "floating"
+inner_gap = 8
+outer_gap = 12
+smart_gaps = true
+focus_follows_pointer = false
+new_window_placement = "center"
+
+[panel]
+enabled = true
+position = "top"
+height = 32
+workspaces = true
+focused_application = true
+clock = true
+system_status = true
+
+[launcher]
+enabled = true
+shortcut = "Super"
+
+[workspaces]
+count = 9
+
+[keyboard]
+terminal = "dia-terminal"
+terminal_shortcut = "Super+Return"
+launcher_shortcut = "Super"
+close_window_shortcut = "Super+Q"
+fullscreen_shortcut = "Super+F"
+toggle_floating_shortcut = "Super+V"
