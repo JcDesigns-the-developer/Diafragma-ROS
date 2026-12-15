@@ -225,6 +225,13 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             kdec(fraction);
             kputs(b" seconds\n");
             kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
+        } else if s == b"fs" {
+            let stats = crate::ramfs::stats();
+            kputs(b"RAMFS files: "); kdec(stats.files as u64); kputs(b"\n");
+            kputs(b"open descriptors: "); kdec(stats.open_descriptors as u64); kputs(b"\n");
+            kputs(b"logical bytes: "); kdec(stats.logical_bytes as u64); kputs(b"\n");
+            kputs(b"allocated pages: "); kdec(stats.allocated_pages as u64); kputs(b"\n");
+            kputs(b"maximum file capacity: "); kdec(stats.capacity_bytes as u64); kputs(b" bytes\n");
         } else if s == b"heap" {
             if let Some(stats) = crate::heap::stats() {
                 kputs(b"kernel heap capacity: "); kdec(stats.capacity as u64); kputs(b" bytes\n");
