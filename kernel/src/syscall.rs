@@ -165,6 +165,15 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             let mut kb = [0u8; 256];
             let n = crate::ramfs::list(&mut kb) as usize;
             kputs(&kb[..n]); //ramfs::list alredy puts a newline after every name wooo
+        } else if s == b"uptime" {
+            let ms = crate::time::uptime_ms();
+            kputs(b"uptime: "); kdec(ms / 1000);
+            kputs(b"."); 
+            let fraction = (ms % 1000) / 10;
+            if fraction < 10 { kputs(b"0"); }
+            kdec(fraction);
+            kputs(b" seconds\\n");
+            kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\\n");
         } else if s == b"mem" {
             let (total, free) = crate::mm::stats();
             kputs(b"frames total: "); kdec(total);
