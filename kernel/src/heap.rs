@@ -101,7 +101,7 @@ pub fn alloc(size: usize) -> Option<NonNull<u8>> {
 
     let payload = size.checked_add(ALIGN - 1)? & !(ALIGN - 1);
     let needed = HEADER_SIZE.checked_add(payload)?;
-    let mut state = HEAP.lock_irqsave();
+    let state = HEAP.lock_irqsave();
     if !state.initialized {
         return None;
     }
@@ -168,7 +168,7 @@ pub fn alloc(size: usize) -> Option<NonNull<u8>> {
 /// ignored. Passing an arbitrary pointer is still a caller contract violation;
 /// this check is defensive, not a replacement for ownership.
 pub unsafe fn dealloc(pointer: NonNull<u8>) {
-    let mut state = HEAP.lock_irqsave();
+    let state = HEAP.lock_irqsave();
     if !state.initialized {
         return;
     }
