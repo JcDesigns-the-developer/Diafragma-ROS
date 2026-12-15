@@ -140,6 +140,19 @@ fn kdec(mut n: u64) { //no fmt crate so hand rolled kernel only :3
     while n > 0 { i -= 1; b[i] = b'0' + (n % 10) as u8; n /= 10; }
     kputs(&b[i..]);    
 }
+fn khex(n: u64, digits: usize) {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    kputs(b"0x");
+    let width = digits.min(16);
+    let mut index = 0;
+    while index < width {
+        let shift = (width - index - 1) * 4;
+        let character = HEX[((n >> shift) & 0xF) as usize];
+        kputs(core::slice::from_ref(&character));
+        index += 1;
+    }
+}
+
 
 fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so far
     if !user_ptr_ok(ptr, len) { return u64::MAX; }
@@ -165,6 +178,27 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             let mut kb = [0u8; 256];
             let n = crate::ramfs::list(&mut kb) as usize;
             kputs(&kb[..n]); //ramfs::list alredy puts a newline after every name wooo
+        } else if s == b"pci" || s == b"lspci" {
+            let count = crate::pci::count();
+            kputs(b"PCI functions discovered: "); kdec(count as u64); kputs(b"\n");
+            let mut index = 0usize;
+            while index < count && index < 32 {
+                if let Some(device) = crate::pci::get(index) {
+                    kputs(b"["); kdec(index as u64); kputs(b"] ");
+                    kdec(device.bus as u64); kputs(b":");
+                    kdec(device.device as u64); kputs(b".");
+                    kdec(device.function as u64); kputs(b" ");
+                    khex(device.vendor_id as u64, 4); kputs(b":");
+                    khex(device.device_id as u64, 4); kputs(b" class ");
+                    khex(device.class_code as u64, 2); kputs(b":");
+                    khex(device.subclass as u64, 2); kputs(b":");
+                    khex(device.programming_interface as u64, 2); kputs(b"\n");
+                }
+                index += 1;
+            }
+            if count > 32 { kputs(b"... output limited to first 32 functions\n"); }
+            let overflow = crate::pci::overflow_count();
+            if overflow != 0 { kputs(b"registry overflow: "); kdec(overflow as u64); kputs(b"\n"); }
         } else if s == b"uptime" {
             let ms = crate::time::uptime_ms();
             kputs(b"uptime: "); kdec(ms / 1000);
