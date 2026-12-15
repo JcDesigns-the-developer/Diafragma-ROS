@@ -54,7 +54,6 @@ wget
 git
 vim
 htop
-neofetch
 bash-completion
 ca-certificates
 fonts-noto
