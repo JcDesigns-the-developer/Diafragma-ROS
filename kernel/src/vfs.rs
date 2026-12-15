@@ -152,7 +152,7 @@ pub fn mount_ramfs(path: &[u8]) -> bool {
     if table.mounts.iter().any(|mount| {
         mount.used
             && mount.path_len == mount_path.len()
-            && mount.path[..mount.path_len] == *mount_path
+            && &mount.path[..mount.path_len] == mount_path
     }) {
         return false;
     }
@@ -182,7 +182,7 @@ pub fn unmount(path: &[u8]) -> bool {
     let Some(slot) = table.mounts.iter_mut().find(|mount| {
         mount.used
             && mount.path_len == mount_path.len()
-            && mount.path[..mount.path_len] == *mount_path
+            && &mount.path[..mount.path_len] == mount_path
     }) else {
         return false;
     };
@@ -200,7 +200,7 @@ fn resolve_ramfs(path: &[u8]) -> Option<([u8; MAX_PATH], usize)> {
     let mut best: Option<&Mount> = None;
     for mount in table.mounts.iter().filter(|mount| mount.used) {
         if mount.path_len > normalized.len()
-            || normalized[..mount.path_len] != mount.path[..mount.path_len]
+            || &normalized[..mount.path_len] != &mount.path[..mount.path_len]
         {
             continue;
         }
