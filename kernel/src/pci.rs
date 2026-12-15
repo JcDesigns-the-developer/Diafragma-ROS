@@ -69,6 +69,7 @@ impl Registry {
     }
 }
 
+static CONFIG_LOCK: SpinLock<()> = SpinLock::new(());
 static REGISTRY: SpinLock<Registry> = SpinLock::new(Registry::new());
 
 #[inline]
@@ -114,6 +115,7 @@ pub fn read_config_u32(bus: u8, device: u8, function: u8, offset: u8) -> Option<
         return None;
     }
 
+    let _guard = CONFIG_LOCK.lock_irqsave();
     // SAFETY: the address is validated and both accesses are to mechanism #1.
     unsafe {
         outl(CONFIG_ADDRESS, address(bus, device, function, offset));
@@ -133,6 +135,7 @@ pub fn write_config_u32(
         return false;
     }
 
+    let _guard = CONFIG_LOCK.lock_irqsave();
     // SAFETY: the address is validated and both accesses are to mechanism #1.
     unsafe {
         outl(CONFIG_ADDRESS, address(bus, device, function, offset));
