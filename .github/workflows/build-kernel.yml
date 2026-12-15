@@ -1,0 +1,49 @@
+name: Build Diafragma Linux kernel package
+
+on:
+  push:
+    branches:
+      - distro/arch-based
+    paths:
+      - "distro/kernel/**"
+      - ".github/workflows/build-kernel.yml"
+  pull_request:
+    paths:
+      - "distro/kernel/**"
+      - ".github/workflows/build-kernel.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build kernel package in Arch
+        run: |
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/distro/kernel \
+            archlinux:base-devel \
+            bash -euo pipefail -c '
+              pacman-key --init
+              pacman-key --populate archlinux
+              pacman -Sy --noconfirm archlinux-keyring
+              pacman -Syu --noconfirm --needed bc cpio git kmod libelf openssl pahole perl python rsync tar xz zstd flex bison
+              useradd --create-home builder
+              chown -R builder:builder /workspace/distro/kernel
+              runuser -u builder -- makepkg --syncdeps --cleanbuild --clean --noconfirm
+            '
+
+      - name: Upload kernel package
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-diafragma-x86_64
+          path: distro/kernel/*.pkg.tar.zst
+          if-no-files-found: error
+          compression-level: 0
