@@ -12,7 +12,11 @@ const BITMAP_BYTES: usize = MAX_FRAMES / 8;
 const LOW_MEMORY_LIMIT: u64 = 0x10_0000;
 
 struct FrameAllocator {
+    /// One means unavailable or currently allocated; zero means free.
     bitmap: [u8; BITMAP_BYTES],
+    /// One means the frame belongs to a usable range reported by Limine.
+    /// This prevents free_frame from releasing reserved firmware/device RAM.
+    managed: [u8; BITMAP_BYTES],
     total: u64,
     free: u64,
     hint: usize,
@@ -22,6 +26,7 @@ impl FrameAllocator {
     const fn new() -> Self {
         Self {
             bitmap: [0; BITMAP_BYTES],
+            managed: [0; BITMAP_BYTES],
             total: 0,
             free: 0,
             hint: 1,
@@ -30,6 +35,7 @@ impl FrameAllocator {
 
     fn reset(&mut self) {
         self.bitmap.fill(0xFF);
+        self.managed.fill(0);
         self.total = 0;
         self.free = 0;
         self.hint = 1;
@@ -38,6 +44,11 @@ impl FrameAllocator {
     #[inline]
     fn is_used(&self, index: usize) -> bool {
         (self.bitmap[index / 8] & (1 << (index % 8))) != 0
+    }
+
+    #[inline]
+    fn is_managed(&self, index: usize) -> bool {
+        (self.managed[index / 8] & (1 << (index % 8))) != 0
     }
 
     #[inline]
@@ -50,11 +61,15 @@ impl FrameAllocator {
         self.bitmap[index / 8] &= !(1 << (index % 8));
     }
 
+    #[inline]
+    fn mark_managed(&mut self, index: usize) {
+        self.managed[index / 8] |= 1 << (index % 8);
+    }
+
     fn release_range(&mut self, base: u64, len: u64) {
         let Some(raw_end) = base.checked_add(len) else {
             return;
         };
-
         let Some(rounded_start) = base.checked_add(FRAME - 1) else {
             return;
         };
@@ -72,6 +87,7 @@ impl FrameAllocator {
                 break;
             }
 
+            self.mark_managed(index);
             if self.is_used(index) {
                 self.mark_free(index);
                 self.free = self.free.saturating_add(1);
@@ -116,7 +132,7 @@ impl FrameAllocator {
         }
 
         let index = (physical_address / FRAME) as usize;
-        if self.is_used(index) {
+        if self.is_managed(index) && self.is_used(index) {
             self.mark_free(index);
             self.free = self.free.saturating_add(1);
             self.hint = self.hint.min(index);
@@ -126,23 +142,29 @@ impl FrameAllocator {
 
 static FRAME_ALLOCATOR: SpinLock<FrameAllocator> = SpinLock::new(FrameAllocator::new());
 
-#[inline]
-fn hhdm() -> u64 {
-    crate::limine::hhdm().unwrap_or(0)
-}
-
 /// Clear a physical frame through the Limine HHDM mapping.
 ///
-/// The caller must only pass a frame that it has exclusively allocated.
-fn zero_frame(physical_address: u64) {
-    let virtual_address = hhdm().saturating_add(physical_address) as *mut u64;
-    // SAFETY: the allocator only returns usable physical frames and Limine's
-    // HHDM maps physical memory into the kernel's address space.
+/// Returns false when no valid direct-map address is available.
+fn zero_frame(physical_address: u64) -> bool {
+    let Some(virtual_address) = crate::limine::hhdm()
+        .and_then(|base| base.checked_add(physical_address))
+    else {
+        return false;
+    };
+
+    if virtual_address % core::mem::align_of::<u64>() as u64 != 0 {
+        return false;
+    }
+
+    let pointer = virtual_address as *mut u64;
+    // SAFETY: the caller owns this frame and the Limine HHDM maps it into the
+    // kernel address space. The address and alignment were checked above.
     unsafe {
         for offset in 0..(FRAME / core::mem::size_of::<u64>() as u64) as usize {
-            core::ptr::write_volatile(virtual_address.add(offset), 0);
+            core::ptr::write_volatile(pointer.add(offset), 0);
         }
     }
+    true
 }
 
 /// Initialize the frame bitmap from the bootloader memory map.
@@ -179,18 +201,25 @@ pub fn init() {
 
 /// Allocate one zero-filled 4 KiB physical frame.
 ///
-/// Returns its physical address, or None when no managed frame is available.
+/// Returns its physical address, or None when no managed frame is available
+/// or the bootloader did not provide a usable HHDM mapping.
 pub fn alloc_frame() -> Option<u64> {
     // Reserve the frame while holding the lock, then clear it after releasing
     // the lock so a slow memory clear does not stall other allocator users.
     let physical_address = FRAME_ALLOCATOR.lock().allocate()?;
-    zero_frame(physical_address);
-    Some(physical_address)
+
+    if zero_frame(physical_address) {
+        Some(physical_address)
+    } else {
+        // Never expose an uncleared frame to a caller.
+        FRAME_ALLOCATOR.lock().release(physical_address);
+        None
+    }
 }
 
 /// Return a previously allocated physical frame to the allocator.
 ///
-/// Invalid, unaligned, reserved, and already-free addresses are ignored.
+/// Invalid, unaligned, reserved, unmanaged, and already-free addresses are ignored.
 pub fn free_frame(physical_address: u64) {
     FRAME_ALLOCATOR.lock().release(physical_address);
 }
