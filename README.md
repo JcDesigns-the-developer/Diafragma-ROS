@@ -46,6 +46,7 @@ The generated image is an early kernel development image, not an installable dai
 - [Kernel and system architecture](docs/architecture/overview.md)
 - [Kernel subsystem boundaries](docs/architecture/kernel-boundaries.md)
 - [Quiet Motion desktop design language](docs/design/quiet-motion.md)
+- [Premium experience and feature vision](docs/product/premium-experience.md)
 - [Linux application compatibility](docs/compatibility/linux.md)
 - [macOS application compatibility](docs/compatibility/macos.md)
 - [Desktop direction](desktop/README.md)
