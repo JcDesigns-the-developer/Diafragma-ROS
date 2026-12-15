@@ -170,7 +170,7 @@ fn zero_frame(physical_address: u64) -> bool {
 /// Initialize the frame bitmap from the bootloader memory map.
 pub fn init() {
     {
-        let mut allocator = FRAME_ALLOCATOR.lock();
+        let mut allocator = FRAME_ALLOCATOR.lock_irqsave();
         allocator.reset();
     }
 
@@ -179,7 +179,7 @@ pub fn init() {
         return;
     };
 
-    let mut allocator = FRAME_ALLOCATOR.lock();
+    let mut allocator = FRAME_ALLOCATOR.lock_irqsave();
     let mut entry_index = 0_u64;
 
     while entry_index < response.count {
@@ -207,13 +207,13 @@ pub fn init() {
 pub fn alloc_frame() -> Option<u64> {
     // Reserve the frame while holding the lock, then clear it after releasing
     // the lock so a slow memory clear does not stall other allocator users.
-    let physical_address = FRAME_ALLOCATOR.lock().allocate()?;
+    let physical_address = FRAME_ALLOCATOR.lock_irqsave().allocate()?;
 
     if zero_frame(physical_address) {
         Some(physical_address)
     } else {
         // Never expose an uncleared frame to a caller.
-        FRAME_ALLOCATOR.lock().release(physical_address);
+        FRAME_ALLOCATOR.lock_irqsave().release(physical_address);
         None
     }
 }
@@ -222,11 +222,11 @@ pub fn alloc_frame() -> Option<u64> {
 ///
 /// Invalid, unaligned, reserved, unmanaged, and already-free addresses are ignored.
 pub fn free_frame(physical_address: u64) {
-    FRAME_ALLOCATOR.lock().release(physical_address);
+    FRAME_ALLOCATOR.lock_irqsave().release(physical_address);
 }
 
 /// Return (total_frames, free_frames) for the managed physical memory.
 pub fn stats() -> (u64, u64) {
-    let allocator = FRAME_ALLOCATOR.lock();
+    let allocator = FRAME_ALLOCATOR.lock_irqsave();
     (allocator.total, allocator.free)
 }
