@@ -2,6 +2,7 @@
 //a file is up to 16 frames aka 64K every open fd has its own offsets so no shared pos bug hehe
 //ring3 only ever gers fd NUMBERS page addresses never leave kernel space :D
 use crate::mm;
+use crate::sync::SpinLock;
 
 pub const MAX_FILES: usize = 32;
 pub const MAX_NAME: usize = 32; //sorry russians only ascii
@@ -24,6 +25,7 @@ impl File {
     }
 }
 
+static FS_LOCK: SpinLock<()> = SpinLock::new(());
 static mut FILES: [File; MAX_FILES] = [File::empty(); MAX_FILES];
 
 #[derive(Copy, Clone)]
@@ -73,18 +75,21 @@ fn seed(name: &[u8], data: &[u8]) {
 }
 
 pub fn ramfs_init() {
+    let guard = FS_LOCK.lock();
     unsafe {
         let files = &mut *core::ptr::addr_of_mut!(FILES);
         for i in 0..MAX_FILES { files[i] = File::empty(); }
         let fds = &mut *core::ptr::addr_of_mut!(FDS);
         for i in 0..MAX_FDS { fds[i] = Fd::empty(); }
     }
+    drop(guard);
     seed(b"test.txt", b"Hello, World!\n");
     seed(b"readme.txt", b"This my brother is my tiny little funny furry femboy os :D\n");
     crate::serial::ser_puts("ramfs mounted, fds + page backed files too this time :3\n");
 }
 
 pub fn open(name: &[u8]) -> u64 {
+    let _guard = FS_LOCK.lock();
     if !name_ok(name) { return u64::MAX; }
     unsafe {
         let files = &*core::ptr::addr_of_mut!(FILES);
@@ -96,6 +101,7 @@ pub fn open(name: &[u8]) -> u64 {
 }
 
 pub fn create(name: &[u8]) -> u64 { //exists? open it :D not? make a empty one never wipes data :D
+    let _guard = FS_LOCK.lock();
     if !name_ok(name) { return u64::MAX; }
     unsafe {
         let files = &mut *core::ptr::addr_of_mut!(FILES);
@@ -116,6 +122,7 @@ pub fn create(name: &[u8]) -> u64 { //exists? open it :D not? make a empty one n
 }
 
 pub fn close(fd: u64) -> u64 {
+    let _guard = FS_LOCK.lock();
     if fd >= MAX_FDS as u64 { return u64::MAX; }
     unsafe {
         let fds = &mut *core::ptr::addr_of_mut!(FDS);
@@ -127,6 +134,7 @@ pub fn close(fd: u64) -> u64 {
 }
 
 pub fn read(fd: u64, kbuf: &mut [u8]) -> u64 {
+    let _guard = FS_LOCK.lock();
     if fd >= MAX_FDS as u64 { return u64::MAX; }
     unsafe {
         let fds = &mut *core::ptr::addr_of_mut!(FDS);
@@ -158,6 +166,7 @@ pub fn read(fd: u64, kbuf: &mut [u8]) -> u64 {
 }
 
 pub fn write(fd: u64, bytes: &[u8]) -> u64 {
+    let _guard = FS_LOCK.lock();
     if fd >= MAX_FDS as u64 { return u64::MAX; }
     if bytes.len() == 0 { return 0; }
     unsafe {
@@ -210,6 +219,7 @@ pub fn write(fd: u64, bytes: &[u8]) -> u64 {
 }
 
 pub fn truncate(fd: u64) -> u64 {
+    let _guard = FS_LOCK.lock();
     if fd >= MAX_FDS as u64 { return u64::MAX; }
     unsafe {
         let fds = &mut *core::ptr::addr_of_mut!(FDS);
@@ -230,6 +240,7 @@ pub fn truncate(fd: u64) -> u64 {
 }
 
 pub fn unlink(name: &[u8]) -> u64 {
+    let _guard = FS_LOCK.lock();
     if !name_ok(name) { return u64::MAX; }
     unsafe {
         let files = &mut *core::ptr::addr_of_mut!(FILES);
@@ -249,6 +260,7 @@ pub fn unlink(name: &[u8]) -> u64 {
 }
 
 pub fn list(kbuf: &mut [u8]) -> u64 {
+    let _guard = FS_LOCK.lock();
     let mut n: usize = 0;
     unsafe {
         let files = &*core::ptr::addr_of_mut!(FILES);
@@ -261,4 +273,52 @@ pub fn list(kbuf: &mut [u8]) -> u64 {
         }
     }
     n as u64
+}
+
+
+/// Snapshot of in-memory filesystem usage.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct RamFsStats {
+    pub files: usize,
+    pub open_descriptors: usize,
+    pub logical_bytes: usize,
+    pub allocated_pages: usize,
+    pub capacity_bytes: usize,
+}
+
+/// Return a consistent snapshot of the RAM filesystem.
+pub fn stats() -> RamFsStats {
+    let _guard = FS_LOCK.lock();
+    let mut result = RamFsStats {
+        files: 0,
+        open_descriptors: 0,
+        logical_bytes: 0,
+        allocated_pages: 0,
+        capacity_bytes: MAX_FILES * MAX_PAGES * PAGE,
+    };
+
+    unsafe {
+        let files = &*core::ptr::addr_of!(FILES);
+        for file in files {
+            if !file.used {
+                continue;
+            }
+            result.files += 1;
+            result.logical_bytes = result.logical_bytes.saturating_add(file.len);
+            for physical in file.pages {
+                if physical != 0 {
+                    result.allocated_pages += 1;
+                }
+            }
+        }
+
+        let descriptors = &*core::ptr::addr_of!(FDS);
+        for descriptor in descriptors {
+            if descriptor.used {
+                result.open_descriptors += 1;
+            }
+        }
+    }
+
+    result
 }
