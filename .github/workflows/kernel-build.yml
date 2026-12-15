@@ -1,0 +1,24 @@
+name: Kernel build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    name: Build x86-64 freestanding kernel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-none
+
+      - name: Build kernel
+        run: cargo build --locked -p Diafragma_OS --target x86_64-unknown-none
