@@ -119,7 +119,7 @@ pub fn canonicalize(path: &[u8]) -> Option<CanonicalPath> {
         component_starts[component_count] = result.len;
         component_count += 1;
 
-        let separator = if result.len > 1 { 1 } else { 0 };
+        let separator: usize = if result.len > 1 { 1 } else { 0 };
         let required = separator.checked_add(component.len())?;
         if result.len.checked_add(required)? >= MAX_PATH {
             return None;
