@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ISO="${1:-distro/live-build/live-image-amd64.hybrid.iso}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+OUT_DIR="$(cd -- "${SCRIPT_DIR}/../archiso/out" && pwd)"
+shopt -s nullglob
+images=("$OUT_DIR"/diafragma-ros-*.iso)
 
-if [[ ! -s "$ISO" ]]; then
-    echo "ISO not found or empty: $ISO" >&2
-    exit 1
-fi
-
-command -v xorriso >/dev/null 2>&1 || {
-    echo "xorriso is required to inspect the ISO." >&2
-    exit 1
-}
-
-echo "[Diafragma]: inspecting $ISO"
-file "$ISO"
-xorriso -indev "$ISO" -report_el_torito as_mkisofs
-sha256sum "$ISO"
+(( ${#images[@]} > 0 )) || { echo "[Diafragma]: no ISO found in $OUT_DIR" >&2; exit 1; }
+for iso in "${images[@]}"; do
+    [[ -s "$iso" ]] || { echo "[Diafragma]: empty ISO: $iso" >&2; exit 1; }
+    xorriso -indev "$iso" -report_el_torito as_mkisofs >/dev/null
+    if [[ -f "$iso.sha256" ]]; then
+        (cd "$OUT_DIR" && sha256sum --check "$(basename "$iso").sha256")
+    fi
+    echo "[Diafragma]: validated $iso"
+done
