@@ -32,6 +32,7 @@ mod sync;
 mod time;
 mod heap;
 mod pci;
+mod cpu;
 
 
 use core::arch::asm;
@@ -47,6 +48,7 @@ const DE_ENABLE: bool = true; //set to false if you want normal shell instead :D
 #[unsafe(no_mangle)] pub extern "C" fn _start() -> ! {
     unsafe { asm!("cli", options(nomem, nostack)); }
     serial::ser_init();
+    cpu::init();
     let has_fb = fb::fb_init();
     if has_fb { gfx::init(); }
     gdt::gdt_init(); serial::ser_puts("gdt running :3\n"); paging::paging_probe(); mm::init(); pci::init(); idt::idt_init(); pic::pic_init(); time::init(); ps2::ps2_init(); syscall::syscall_init(); ramfs::ramfs_init(); heap::init(); if heap::self_test() { serial::ser_puts("heap: allocator self-test passed\n"); } else { serial::ser_puts("heap: allocator self-test FAILED\n"); } serial::ser_puts("hhdm="); if crate::limine::hhdm().is_some() { serial::ser_puts("ok "); } else { serial::ser_puts("NONE\n"); } serial::ser_puts("exec="); if crate::limine::exec_bases().is_some() { serial::ser_puts("ok\n"); } else { serial::ser_puts("NONE\n"); } user::user_entry();
