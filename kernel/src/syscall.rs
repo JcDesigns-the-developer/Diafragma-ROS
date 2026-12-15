@@ -172,8 +172,8 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             let fraction = (ms % 1000) / 10;
             if fraction < 10 { kputs(b"0"); }
             kdec(fraction);
-            kputs(b" seconds\\n");
-            kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\\n");
+            kputs(b" seconds\n");
+            kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
         } else if s == b"mem" {
             let (total, free) = crate::mm::stats();
             kputs(b"frames total: "); kdec(total);
