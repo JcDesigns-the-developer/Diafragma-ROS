@@ -1,0 +1,58 @@
+# Diafragma Desktop default configuration.
+# This is the target user-facing configuration format for the first-party shell.
+# It is not a Hyprland configuration and is not consumed by Hyprland.
+
+[appearance]
+theme = "midnight"
+font = "Noto Sans"
+font_size = 10
+corner_radius = 8
+border_width = 1
+animations = true
+blur = false
+
+[colors]
+background = "#14131B"
+surface = "#1D1B27"
+border = "#393448"
+text = "#F1EAF5"
+muted = "#A49AAF"
+accent = "#E8A9C8"
+accent_secondary = "#BDA9E8"
+success = "#A5D6CE"
+danger = "#E49AAB"
+warning = "#E8D5A6"
+
+[layout]
+mode = "floating"
+gaps_inner = 8
+gaps_outer = 12
+smart_gaps = true
+focus_follows_mouse = false
+new_windows = "center"
+
+[panel]
+enabled = true
+position = "top"
+height = 32
+show_workspaces = true
+show_window_title = true
+show_clock = true
+show_system_tray = true
+
+[launcher]
+enabled = true
+command = "diafragma-launcher"
+key = "Super"
+
+[workspaces]
+count = 9
+names = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+[keyboard]
+terminal = "foot"
+terminal_key = "Super+Return"
+launcher_key = "Super"
+close_window_key = "Super+Q"
+fullscreen_key = "Super+F"
+toggle_floating_key = "Super+V"
