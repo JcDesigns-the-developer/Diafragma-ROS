@@ -7,13 +7,21 @@ const STAT: u16 = 0x64;
 struct RawQ { buf: [u8; 128], head: usize, tail: usize, shift: bool, caps: bool, e0: bool, e1: u8, dropped: u64 }
 impl RawQ { const fn empty() -> Self { RawQ { buf: [0; 128], head: 0, tail: 0, shift: false, caps: false, e0: false, e1: 0, dropped: 0 } } }
 
-static mut KQ: RawQ = RawQ::empty();
-static mut UQ: RawQ = RawQ::empty();
+use crate::sync::SpinLock;
+
+static KQ: SpinLock<RawQ> = SpinLock::new(RawQ::empty());
+static UQ: SpinLock<RawQ> = SpinLock::new(RawQ::empty());
 static FOCUS: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
 pub fn focus_user() { FOCUS.store(1, core::sync::atomic::Ordering::Relaxed); }
 pub fn focus_kernel() { FOCUS.store(0, core::sync::atomic::Ordering::Relaxed); }
-pub fn flush_user() { unsafe { UQ.head = 0; UQ.tail = 0; UQ.shift = false; UQ.e0 = false; UQ.e1 = 0; } }
-pub fn flush_kernel() { unsafe { KQ.head = 0; KQ.tail = 0; KQ.shift = false; KQ.e0 = false; KQ.e1 = 0; } }
+pub fn flush_user() {
+    let mut queue = UQ.lock_irqsave();
+    queue.head = 0; queue.tail = 0; queue.shift = false; queue.e0 = false; queue.e1 = 0;
+}
+pub fn flush_kernel() {
+    let mut queue = KQ.lock_irqsave();
+    queue.head = 0; queue.tail = 0; queue.shift = false; queue.e0 = false; queue.e1 = 0;
+}
 
 
 
@@ -70,14 +78,24 @@ pub fn ps2_init() { //kind a same as my old keyboard init as in cinderRebornOS
 }
 
 pub fn kbd_irq() {
-    unsafe {
-        let sc = inb(DATA);
-        let q = if FOCUS.load(core::sync::atomic::Ordering::Relaxed) == 1 { &mut *core::ptr::addr_of_mut!(UQ) } else { &mut *core::ptr::addr_of_mut!(KQ) };
-        let next = (q.head + 1) % 128;
-        if next == q.tail { q.dropped += 1; return; }
-        q.buf[q.head] = sc;
-        q.head = next;
+    let sc = unsafe { inb(DATA) };
+    if FOCUS.load(core::sync::atomic::Ordering::Relaxed) == 1 {
+        let mut queue = UQ.lock_irqsave();
+        push_raw(&mut queue, sc);
+    } else {
+        let mut queue = KQ.lock_irqsave();
+        push_raw(&mut queue, sc);
     }
+}
+
+fn push_raw(queue: &mut RawQ, scancode: u8) {
+    let next = (queue.head + 1) % queue.buf.len();
+    if next == queue.tail {
+        queue.dropped = queue.dropped.saturating_add(1);
+        return;
+    }
+    queue.buf[queue.head] = scancode;
+    queue.head = next;
 }
 
 fn hexb(b: u8) { //temp debug
@@ -92,21 +110,21 @@ fn pop_raw(q: &mut RawQ) -> Option<u8> {
 }
 
 pub fn ps2_poll() -> Option<u8> {
-    unsafe {
-        let f: u64; asm!("pushfq; pop {}; cli", out(reg) f, options(nomem, nostack));
-        let v = pop_raw(&mut *core::ptr::addr_of_mut!(KQ));
-        asm!("push {}; popfq", in(reg) f, options(nomem, nostack));
-        v
-    }
+    let mut queue = KQ.lock_irqsave();
+    pop_raw(&mut queue)
 }
 
 pub fn ps2_poll_user() -> Option<u8> {
-    unsafe {
-        let f: u64; asm!("pushfq; pop {}; cli", out(reg) f, options(nomem, nostack));
-        let v = pop_raw(&mut *core::ptr::addr_of_mut!(UQ));
-        asm!("push {}; popfq", in(reg) f, options(nomem, nostack));
-        v
-    }
+    let mut queue = UQ.lock_irqsave();
+    pop_raw(&mut queue)
+}
+
+pub fn dropped_kernel() -> u64 {
+    KQ.lock_irqsave().dropped
+}
+
+pub fn dropped_user() -> u64 {
+    UQ.lock_irqsave().dropped
 }
 //horror if you go beyond
 //YOU HAVE BEEN WARNED
@@ -156,8 +174,14 @@ fn cook_one(q: &mut RawQ, sc: u8) -> Option<u8> {
     if c == 0 { return None; }
     Some(c)
 }
-pub fn ps2_cock(sc: u8) -> Option<u8> { unsafe { cook_one(&mut *core::ptr::addr_of_mut!(KQ), sc) } }
-pub fn ps2_cook_user(sc: u8) -> Option<u8> { unsafe { cook_one(&mut *core::ptr::addr_of_mut!(UQ), sc) } }
+pub fn ps2_cock(sc: u8) -> Option<u8> {
+    let mut queue = KQ.lock_irqsave();
+    cook_one(&mut queue, sc)
+}
+pub fn ps2_cook_user(sc: u8) -> Option<u8> {
+    let mut queue = UQ.lock_irqsave();
+    cook_one(&mut queue, sc)
+}
 
 //mr lazy ass here easiest way i know 
 //named key events for the Lua DE keeps my old char queues untouched so shell still works

@@ -140,6 +140,19 @@ fn kdec(mut n: u64) { //no fmt crate so hand rolled kernel only :3
     while n > 0 { i -= 1; b[i] = b'0' + (n % 10) as u8; n /= 10; }
     kputs(&b[i..]);    
 }
+fn khex(n: u64, digits: usize) {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    kputs(b"0x");
+    let width = digits.min(16);
+    let mut index = 0;
+    while index < width {
+        let shift = (width - index - 1) * 4;
+        let character = HEX[((n >> shift) & 0xF) as usize];
+        kputs(core::slice::from_ref(&character));
+        index += 1;
+    }
+}
+
 
 fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so far
     if !user_ptr_ok(ptr, len) { return u64::MAX; }
@@ -165,6 +178,76 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             let mut kb = [0u8; 256];
             let n = crate::ramfs::list(&mut kb) as usize;
             kputs(&kb[..n]); //ramfs::list alredy puts a newline after every name wooo
+        } else if s == b"cpu" {
+            let info = crate::cpu::info();
+            kputs(b"CPU vendor: "); kputs(&info.vendor); kputs(b"\n");
+            kputs(b"CPU brand: "); kputs(&info.brand[..info.brand_len()]); kputs(b"\n");
+            kputs(b"family "); kdec(info.family as u64);
+            kputs(b" model "); kdec(info.model as u64);
+            kputs(b" stepping "); kdec(info.stepping as u64); kputs(b"\n");
+            kputs(b"APIC "); kputs(if info.features.apic { b"yes\n" } else { b"no\n" });
+            kputs(b"x2APIC "); kputs(if info.features.x2apic { b"yes\n" } else { b"no\n" });
+            kputs(b"NX "); kputs(if info.features.nx { b"yes\n" } else { b"no\n" });
+            kputs(b"SYSCALL "); kputs(if info.features.syscall { b"yes\n" } else { b"no\n" });
+            kputs(b"SMEP "); kputs(if info.features.smep { b"yes\n" } else { b"no\n" });
+            kputs(b"SMAP "); kputs(if info.features.smap { b"yes\n" } else { b"no\n" });
+            kputs(b"SSE2 "); kputs(if info.features.sse2 { b"yes\n" } else { b"no\n" });
+            kputs(b"AVX "); kputs(if info.features.avx { b"yes\n" } else { b"no\n" });
+            kputs(b"AVX2 "); kputs(if info.features.avx2 { b"yes\n" } else { b"no\n" });
+            kputs(b"invariant TSC "); kputs(if info.features.invariant_tsc { b"yes\n" } else { b"no\n" });
+        } else if s == b"pci" || s == b"lspci" {
+            let count = crate::pci::count();
+            kputs(b"PCI functions discovered: "); kdec(count as u64); kputs(b"\n");
+            let mut index = 0usize;
+            while index < count && index < 32 {
+                if let Some(device) = crate::pci::get(index) {
+                    kputs(b"["); kdec(index as u64); kputs(b"] ");
+                    kdec(device.bus as u64); kputs(b":");
+                    kdec(device.device as u64); kputs(b".");
+                    kdec(device.function as u64); kputs(b" ");
+                    khex(device.vendor_id as u64, 4); kputs(b":");
+                    khex(device.device_id as u64, 4); kputs(b" class ");
+                    khex(device.class_code as u64, 2); kputs(b":");
+                    khex(device.subclass as u64, 2); kputs(b":");
+                    khex(device.programming_interface as u64, 2); kputs(b"\n");
+                }
+                index += 1;
+            }
+            if count > 32 { kputs(b"... output limited to first 32 functions\n"); }
+            let overflow = crate::pci::overflow_count();
+            if overflow != 0 { kputs(b"registry overflow: "); kdec(overflow as u64); kputs(b"\n"); }
+        } else if s == b"uptime" {
+            let ms = crate::time::uptime_ms();
+            kputs(b"uptime: "); kdec(ms / 1000);
+            kputs(b"."); 
+            let fraction = (ms % 1000) / 10;
+            if fraction < 10 { kputs(b"0"); }
+            kdec(fraction);
+            kputs(b" seconds\n");
+            kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
+        } else if s == b"mounts" {
+            kputs(b"mounted filesystems: "); kdec(crate::vfs::mount_count() as u64); kputs(b"\n");
+            kputs(b"/ -> page-backed RAMFS (flat namespace)\n");
+        } else if s == b"input" {
+            kputs(b"keyboard queue dropped (kernel): "); kdec(crate::ps2::dropped_kernel()); kputs(b"\n");
+            kputs(b"keyboard queue dropped (user): "); kdec(crate::ps2::dropped_user()); kputs(b"\n");
+        } else if s == b"fs" {
+            let stats = crate::ramfs::stats();
+            kputs(b"RAMFS files: "); kdec(stats.files as u64); kputs(b"\n");
+            kputs(b"open descriptors: "); kdec(stats.open_descriptors as u64); kputs(b"\n");
+            kputs(b"logical bytes: "); kdec(stats.logical_bytes as u64); kputs(b"\n");
+            kputs(b"allocated pages: "); kdec(stats.allocated_pages as u64); kputs(b"\n");
+            kputs(b"maximum file capacity: "); kdec(stats.capacity_bytes as u64); kputs(b" bytes\n");
+        } else if s == b"heap" {
+            if let Some(stats) = crate::heap::stats() {
+                kputs(b"kernel heap capacity: "); kdec(stats.capacity as u64); kputs(b" bytes\n");
+                kputs(b"allocated payload: "); kdec(stats.used as u64); kputs(b" bytes\n");
+                kputs(b"free payload: "); kdec(stats.free as u64); kputs(b" bytes\n");
+                kputs(b"largest free block: "); kdec(stats.largest_free as u64); kputs(b" bytes\n");
+                kputs(b"live allocations: "); kdec(stats.allocations as u64); kputs(b"\n");
+            } else {
+                kputs(b"kernel heap is not initialized\n");
+            }
         } else if s == b"mem" {
             let (total, free) = crate::mm::stats();
             kputs(b"frames total: "); kdec(total);
@@ -186,13 +269,13 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
         } else if s == b"touch" {
             kputs(b"usage: touch <name> :3\n");
         } else if s.starts_with(b"touch ") {
-            let fd = crate::ramfs::create(&s[6..]);
+            let fd = crate::vfs::create(&s[6..]);
             if fd == u64::MAX { kputs(b"sorry fam i cannot create that :c\n"); }
             else { crate::ramfs::close(fd); kputs(b"oh shit something happend :D\n"); }
         } else if s == b"rm" {
             kputs(b"usage for rm is rm <name> to delete file or folder\n");
         } else if s.starts_with(b"rm ") {
-            if crate::ramfs::unlink(&s[3..]) == u64::MAX { kputs(b"no such file found :(\n"); }
+            if crate::vfs::unlink(&s[3..]) == u64::MAX { kputs(b"no such file found :(\n"); }
             else { kputs(b"bye bye file it is now gone :3\n"); }
         } else if s == b"write" {
             kputs(b"you can write to a file with this command by doing: write <name of file> <the text you want in the file> :3\n");
@@ -203,7 +286,7 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             if sp == 0 || sp >= rest.len() {
                 kputs(b"usage: write <name of file> < text in the file>\n");
             } else {
-                let fd = crate::ramfs::create(&rest[..sp]);
+                let fd = crate::vfs::create(&rest[..sp]);
                 if fd == u64::MAX {
                     kputs(b"nuh uh i cannot create that for ya :c\n");
                 } else {
@@ -218,7 +301,7 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
         } else if s == b"cat" {
             kputs(b"usage is: cat <name> :3\n");
         } else if s.starts_with(b"cat ") {
-            let fd = crate::ramfs::open(&s[4..]); //kernel opens it ring3 only ever sends text i think
+            let fd = crate::vfs::open(&s[4..]); //kernel opens it ring3 only ever sends text i think
             if fd == u64::MAX {
                 kputs(b"no such file found :c\n");
             } else {
@@ -251,7 +334,7 @@ fn do_open(ptr: u64, len: u64) -> u64 {
             if b >= 0x80 { return u64::MAX; } //ascii names no wierd chinease bytes please
             kbuf[i] = b;
         }
-        crate::ramfs::open(&kbuf[..len as usize])
+        crate::vfs::open(&kbuf[..len as usize])
     }
 }
 
@@ -315,13 +398,13 @@ fn do_close(fd: u64) -> u64 { crate::ramfs::close(fd) }
 fn do_create(ptr: u64, len: u64) -> u64 {
     let mut kbuf = [0u8; 256];
     if !copy_name(ptr, len, &mut kbuf) { return u64::MAX; }
-    crate::ramfs::create(&kbuf[..len as usize])
+    crate::vfs::create(&kbuf[..len as usize])
 }
 
 fn do_unlink(ptr: u64, len: u64) -> u64 {
     let mut kbuf = [0u8; 256];
     if !copy_name(ptr, len, &mut kbuf) { return u64::MAX; }
-    crate::ramfs::unlink(&kbuf[..len as usize])
+    crate::vfs::unlink(&kbuf[..len as usize])
 }
 
 pub extern "C" fn syscall_handler(num: u64, a: u64, b: u64, c: u64) -> u64 {

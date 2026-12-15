@@ -70,7 +70,8 @@ pub fn idt_init() {
     unsafe {
         let h = isr_stub_default as u64;
         for i in 0..256 { set_gate(i, h); }//all to default first pre vector next
-        set_gate(33, isr_stub_33 as u64); //keyboard has its own stub
+        set_gate(32, isr_stub_32 as u64); //PIT timer IRQ0
+        set_gate(33, isr_stub_33 as u64); //keyboard IRQ1
         set_gate(13, isr_stub_13 as u64); //#gp so inb from ring3 tells us not reboot loop
         set_gate(14, isr_stub_14 as u64); // pf to fb writes to us about cr2 no guessing :3
         let p = IdtPtr { limit: (256 *16 - 1) as u16, base: addr_of!(IDT) as u64 };
@@ -186,3 +187,44 @@ pub extern "C" fn isr_stub_14() {
     );
 }
 
+
+
+/// Timer IRQ0 entry. Preserve volatile registers and maintain the SysV stack
+/// alignment required before calling Rust code.
+#[unsafe(naked)]
+pub extern "C" fn isr_stub_32() {
+    naked_asm!(
+        "push rax
+         push rcx
+         push rdx
+         push rsi
+         push rdi
+         push r8
+         push r9
+         push r10
+         push r11
+         push r12
+         mov r12, rsp
+         and rsp, -16
+         call {f}
+         mov rsp, r12
+         pop r12
+         pop r11
+         pop r10
+         pop r9
+         pop r8
+         pop rdi
+         pop rsi
+         pop rdx
+         pop rcx
+         pop rax
+         iretq",
+        f = sym irq32_handler,
+    );
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn irq32_handler() {
+    crate::time::on_timer_interrupt();
+    crate::pic::pic_eoi(0);
+}

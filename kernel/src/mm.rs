@@ -1,91 +1,232 @@
-//physical frame allocator no heap just a thicc bitmap in .bss
-//1 bit per 4k frame (1 is used 0 is free) and only the first 4gb is 256M cuz its plenty
-//everything starts USED memmap only freez up the usable ranges so kernel/fb/bootloader
-//memory can never be handed out by "accident" frames get zeroed on alloc so ring3
-//cant sniff what was in ram before it :3
+//! Physical frame allocator.
+//!
+//! The allocator manages the first 4 GiB of physical memory in 4 KiB frames.
+//! Firmware, bootloader, kernel, and device memory begin reserved. Only usable
+//! ranges supplied by Limine are released into the allocator.
+
+use crate::sync::SpinLock;
+
 pub const FRAME: u64 = 0x1000;
-const MAX_FRAMES: usize = 1 << 20; //4gb / 4k
+const MAX_FRAMES: usize = 1 << 20;
 const BITMAP_BYTES: usize = MAX_FRAMES / 8;
+const LOW_MEMORY_LIMIT: u64 = 0x10_0000;
 
-static mut BITMAP: [u8; BITMAP_BYTES] = [0; BITMAP_BYTES]; //0 now so it lands in .bss init sets it to 0xFF
-static mut TOTAL: u64 = 0;
-static mut FREE: u64 = 0;
-static mut HINT: usize = 1; //never hand out frame 0 EVER >:c
-
-fn hhdm() -> u64 { crate::limine::hhdm().unwrap_or(0) }
-
-unsafe fn bit_used(i: usize) -> bool { (BITMAP[i / 8] >> (i % 8)) & 1 == 1 }
-unsafe fn set_used(i: usize) { BITMAP[i / 8] |= 1 << (i % 8); }
-unsafe fn set_free(i: usize) { BITMAP[i / 8] &= !(1 << (i % 8)); }
-
-fn zero_frame(p: u64) { //security recycled ram must not leak old content into ring3 space :c
-    let v = (hhdm() + p) as *mut u64;
-    unsafe { for i in 0..(FRAME / 8) as usize { *v.add(i) = 0; } }    
+struct FrameAllocator {
+    /// One means unavailable or currently allocated; zero means free.
+    bitmap: [u8; BITMAP_BYTES],
+    /// One means the frame belongs to a usable range reported by Limine.
+    /// This prevents free_frame from releasing reserved firmware/device RAM.
+    managed: [u8; BITMAP_BYTES],
+    total: u64,
+    free: u64,
+    hint: usize,
 }
 
-fn free_range(base: u64, len: u64) {
-    let mut start = (base + FRAME - 1) & !(FRAME - 1); //round up :3
-    let end = base.saturating_add(len) & !(FRAME - 1); //and round down :)
-    if start < 0x100000 { start = 0x100000; } //keep the low 1mb for firmware vga germlins
-    if start >= end { return; }
-    let mut a = start;
-    while a < end {
-        let i = (a / FRAME) as usize;
-        if i == 0 || i >= MAX_FRAMES { break; }
-        unsafe { if bit_used(i) { set_free(i); FREE += 1; } }
-        a += FRAME;
-    }
-}
-
-pub fn init() {
-    unsafe {
-        for i in 0..BITMAP_BYTES { BITMAP[i] = 0xFF; } //assume every frame is someone elses
-        TOTAL = 0; FREE = 0; HINT = 1;
-    }
-    let resp = match crate::limine::memmap() {
-        Some(r) => r,
-        None => { crate::serial::ser_puts("memmap NONE so mm is sadly FUCKING DEAD :c\n"); return; }
-    };
-    let mut i: u64 = 0;
-    while i < resp.count {
-        let ep = unsafe { *resp.entries.add(i as usize) };
-        if !ep.is_null() {
-            let e = unsafe { &*ep };
-            if e.typ == 0 { free_range(e.base, e.len); } //ONLY usable bootloader kernel fb stay used :3
+impl FrameAllocator {
+    const fn new() -> Self {
+        Self {
+            bitmap: [0; BITMAP_BYTES],
+            managed: [0; BITMAP_BYTES],
+            total: 0,
+            free: 0,
+            hint: 1,
         }
-        i += 1;
     }
-    unsafe { TOTAL = FREE; }
-    crate::serial::ser_puts("mm bitmap is ready run mm :3\n");
-}
 
-pub fn alloc_frame() -> Option<u64> { //one 4k frame zeroed or None if we are out :/
-    unsafe {
-        if FREE == 0 { return None; }
-        let mut i = HINT;
-        let mut scanned = 0;
-        while scanned < MAX_FRAMES {
-            if i >= MAX_FRAMES { i = 1; } //wrap but never FREAME 0
-            if !bit_used(i) {
-                set_used(i);
-                FREE -= 1;
-                HINT = i + 1;
-                let p = (i as u64) * FRAME;
-                zero_frame(p);
-                return Some(p);
+    fn reset(&mut self) {
+        self.bitmap.fill(0xFF);
+        self.managed.fill(0);
+        self.total = 0;
+        self.free = 0;
+        self.hint = 1;
+    }
+
+    #[inline]
+    fn is_used(&self, index: usize) -> bool {
+        (self.bitmap[index / 8] & (1 << (index % 8))) != 0
+    }
+
+    #[inline]
+    fn is_managed(&self, index: usize) -> bool {
+        (self.managed[index / 8] & (1 << (index % 8))) != 0
+    }
+
+    #[inline]
+    fn mark_used(&mut self, index: usize) {
+        self.bitmap[index / 8] |= 1 << (index % 8);
+    }
+
+    #[inline]
+    fn mark_free(&mut self, index: usize) {
+        self.bitmap[index / 8] &= !(1 << (index % 8));
+    }
+
+    #[inline]
+    fn mark_managed(&mut self, index: usize) {
+        self.managed[index / 8] |= 1 << (index % 8);
+    }
+
+    fn release_range(&mut self, base: u64, len: u64) {
+        let Some(raw_end) = base.checked_add(len) else {
+            return;
+        };
+        let Some(rounded_start) = base.checked_add(FRAME - 1) else {
+            return;
+        };
+
+        let start = (rounded_start & !(FRAME - 1)).max(LOW_MEMORY_LIMIT);
+        let end = raw_end & !(FRAME - 1);
+        if start >= end {
+            return;
+        }
+
+        let mut address = start;
+        while address < end {
+            let index = (address / FRAME) as usize;
+            if index == 0 || index >= MAX_FRAMES {
+                break;
             }
-            i += 1;
-            scanned += 1;
+
+            self.mark_managed(index);
+            if self.is_used(index) {
+                self.mark_free(index);
+                self.free = self.free.saturating_add(1);
+            }
+
+            address += FRAME;
         }
     }
-    None
+
+    fn allocate(&mut self) -> Option<u64> {
+        if self.free == 0 {
+            return None;
+        }
+
+        let mut index = self.hint.max(1);
+        for _ in 0..MAX_FRAMES {
+            if index >= MAX_FRAMES {
+                index = 1;
+            }
+
+            if !self.is_used(index) {
+                self.mark_used(index);
+                self.free -= 1;
+                self.hint = index + 1;
+                return Some(index as u64 * FRAME);
+            }
+
+            index += 1;
+        }
+
+        // Keep accounting conservative if the bitmap and counters disagree.
+        self.free = 0;
+        None
+    }
+
+    fn release(&mut self, physical_address: u64) {
+        if physical_address == 0
+            || physical_address % FRAME != 0
+            || physical_address / FRAME >= MAX_FRAMES as u64
+        {
+            return;
+        }
+
+        let index = (physical_address / FRAME) as usize;
+        if self.is_managed(index) && self.is_used(index) {
+            self.mark_free(index);
+            self.free = self.free.saturating_add(1);
+            self.hint = self.hint.min(index);
+        }
+    }
 }
 
-pub fn free_frame(p: u64) {//give it back misaligned or out of range is just ignored tihi >w<
-    if p % FRAME != 0 { return; }
-    let i = (p / FRAME) as usize;
-    if i == 0 || i >= MAX_FRAMES { return; }
-    unsafe { if bit_used(i) { set_free(i); FREE += 1; } }
+static FRAME_ALLOCATOR: SpinLock<FrameAllocator> = SpinLock::new(FrameAllocator::new());
+
+/// Clear a physical frame through the Limine HHDM mapping.
+///
+/// Returns false when no valid direct-map address is available.
+fn zero_frame(physical_address: u64) -> bool {
+    let Some(virtual_address) = crate::limine::hhdm()
+        .and_then(|base| base.checked_add(physical_address))
+    else {
+        return false;
+    };
+
+    if virtual_address % core::mem::align_of::<u64>() as u64 != 0 {
+        return false;
+    }
+
+    let pointer = virtual_address as *mut u64;
+    // SAFETY: the caller owns this frame and the Limine HHDM maps it into the
+    // kernel address space. The address and alignment were checked above.
+    unsafe {
+        for offset in 0..(FRAME / core::mem::size_of::<u64>() as u64) as usize {
+            core::ptr::write_volatile(pointer.add(offset), 0);
+        }
+    }
+    true
 }
 
-pub fn stats() -> (u64, u64) { unsafe { (TOTAL, FREE) } } //total manged free
+/// Initialize the frame bitmap from the bootloader memory map.
+pub fn init() {
+    {
+        let mut allocator = FRAME_ALLOCATOR.lock_irqsave();
+        allocator.reset();
+    }
+
+    let Some(response) = crate::limine::memmap() else {
+        crate::serial::ser_puts("mm: Limine memory map unavailable; allocator disabled\n");
+        return;
+    };
+
+    let mut allocator = FRAME_ALLOCATOR.lock_irqsave();
+    let mut entry_index = 0_u64;
+
+    while entry_index < response.count {
+        // SAFETY: the response and entries are supplied by Limine and remain
+        // valid for the lifetime of the booted kernel.
+        let entry_pointer = unsafe { *response.entries.add(entry_index as usize) };
+        if !entry_pointer.is_null() {
+            let entry = unsafe { &*entry_pointer };
+            if entry.typ == 0 {
+                allocator.release_range(entry.base, entry.len);
+            }
+        }
+        entry_index += 1;
+    }
+
+    allocator.total = allocator.free;
+    drop(allocator);
+    crate::serial::ser_puts("mm: physical frame allocator initialized\n");
+}
+
+/// Allocate one zero-filled 4 KiB physical frame.
+///
+/// Returns its physical address, or None when no managed frame is available
+/// or the bootloader did not provide a usable HHDM mapping.
+pub fn alloc_frame() -> Option<u64> {
+    // Reserve the frame while holding the lock, then clear it after releasing
+    // the lock so a slow memory clear does not stall other allocator users.
+    let physical_address = FRAME_ALLOCATOR.lock_irqsave().allocate()?;
+
+    if zero_frame(physical_address) {
+        Some(physical_address)
+    } else {
+        // Never expose an uncleared frame to a caller.
+        FRAME_ALLOCATOR.lock_irqsave().release(physical_address);
+        None
+    }
+}
+
+/// Return a previously allocated physical frame to the allocator.
+///
+/// Invalid, unaligned, reserved, unmanaged, and already-free addresses are ignored.
+pub fn free_frame(physical_address: u64) {
+    FRAME_ALLOCATOR.lock_irqsave().release(physical_address);
+}
+
+/// Return (total_frames, free_frames) for the managed physical memory.
+pub fn stats() -> (u64, u64) {
+    let allocator = FRAME_ALLOCATOR.lock_irqsave();
+    (allocator.total, allocator.free)
+}

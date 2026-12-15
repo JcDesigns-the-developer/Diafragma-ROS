@@ -1,5 +1,8 @@
 //com 1 serial so i can actually have a visual understanding before something dies :D
 use core::arch::asm;
+use crate::sync::SpinLock;
+
+static SERIAL_LOCK: SpinLock<()> = SpinLock::new(());
 
 unsafe fn outb(p: u16, v: u8) {
     asm!("out dx, al", in("dx") p, in("al") v);
@@ -12,6 +15,7 @@ unsafe fn inb(p: u16) -> u8 {
 }
 
 pub fn ser_init() { //init com 1 38400 8n1 so qemu is happy ig? 
+    let _guard = SERIAL_LOCK.lock_irqsave();
     unsafe {
         outb(0x3F8 + 1, 0x00);
         outb(0x3F8 + 3, 0x80);
@@ -30,6 +34,7 @@ fn ser_putb(b: u8) {
 }
 
 pub fn ser_puts(s: &str) { //console spamming the whole string to serial cuz we can :D
+    let _guard = SERIAL_LOCK.lock_irqsave();
     for b in s.bytes() {
         if b == b'\n' { ser_putb(b'\r'); } //qemu likes to nom nom on the \r or else lines fucked
         ser_putb(b);
