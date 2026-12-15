@@ -21,7 +21,7 @@ The first target is x86-64. Apple Silicon/ARM64 macOS applications require a lat
 
 ## Current kernel status
 
-The existing kernel is an early experimental x86-64 Rust kernel booted through Limine. It already contains low-level foundations such as GDT/IDT setup, paging and frame allocation work, PS/2 input, framebuffer graphics, a small RAM filesystem, a syscall entry path and a basic ring-3 test path. It is not yet a general-purpose operating system: scheduling, robust user processes, a complete virtual memory manager, storage drivers, networking, a mature VFS, security boundaries and application runtimes remain major work.
+The existing kernel is an early experimental x86-64 Rust kernel booted through Limine. Current implemented foundations include GDT/IDT setup, IRQ-safe synchronization, a PIT timebase, a fixed early kernel heap with a boot self-test, CPU feature discovery, PCI configuration-space enumeration, protected PS/2 queues, serialized serial logging, a page-backed RAM filesystem, an initial VFS mount/path namespace, syscall entry and experimental ring-3 code. The kernel now has debug and optimized cross-target build checks. It is not yet a general-purpose operating system: preemptive scheduling, robust isolated processes, a complete virtual memory manager, real device drivers, persistent storage, networking, a mature directory-capable VFS, security boundaries and application runtimes remain major work.
 
 ## Development
 
