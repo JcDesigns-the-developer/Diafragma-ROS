@@ -18,6 +18,7 @@ The current source includes:
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
 - A serialized, bounded RAM filesystem with per-descriptor offsets, page-backed file contents, and live usage statistics.
+- Serialized COM1 logging so concurrent kernel messages do not interleave.
 - Experimental SYSCALL/SYSRET entry and dispatch.
 - Experimental ring-3 user code and user page marking.
 - A basic kernel-owned command path.
@@ -26,22 +27,22 @@ These are early kernel experiments. CPU feature detection is informational only;
 
 ## Synchronization contract
 
-The sync::SpinLock<T> primitive provides mutual exclusion between CPUs without requiring a heap or scheduler. Its guard releases the lock through RAII and uses acquire/release memory ordering.
+The sync::SpinLock<T> primitive provides mutual exclusion between CPUs without requiring a heap or scheduler. Its guard releases the lock through RAII and uses acquire/release memory ordering. The ordinary lock() method does not mask interrupts; lock_irqsave() disables local interrupts before acquisition and restores the previous IF state when its guard is dropped.
 
-The primitive does **not** mask interrupts, provide priority inheritance, or support recursive acquisition. Code that can be entered from both normal execution and an interrupt handler must not use this lock until an IRQ-save locking layer exists. Keep critical sections short and never hold a spin lock while waiting for hardware or performing slow I/O.
+Neither mode provides priority inheritance or recursive acquisition. Keep critical sections short and never hold a spin lock while waiting for hardware or performing slow I/O. Use IRQ-save locking whenever an interrupt handler can touch the same data. The physical frame allocator, PS/2 queues, and serial console use IRQ-save guards. The RAM filesystem uses a regular spin lock because it is not accessed from interrupt context.
 
-The physical frame allocator uses IRQ-save guards to serialize bitmap and counter updates without allowing a local interrupt to deadlock on the allocator. Frame clearing occurs after the allocator lock is released.
+The physical frame allocator serializes bitmap and counter updates without allowing a local interrupt to deadlock on the allocator. Frame clearing occurs after the allocator lock is released.
 
 PCI support currently performs safe bounded enumeration and records BAR values; it does not yet claim devices, size BARs, configure bus mastering, or provide device drivers. The PIT timebase is currently a 100 Hz early-boot clock. It exposes monotonic ticks, millisecond uptime, and a sleep primitive for ordinary interrupt-enabled kernel context. It is not a high-resolution clock or a scheduler tick switch yet. The 1 MiB heap is an explicit allocation API, not a Rust global allocator; it is intended to provide early kernel allocations while virtual memory is developed.
 
 ## Immediate engineering priorities
 1. Define global lock ordering and add per-CPU interrupt state before SMP bring-up.
 2. Audit syscall entry/exit, register preservation, user-pointer validation and privilege transitions.
-3. Implement real per-process address spaces and safe page-table ownership.
+3. Implement real per-process address spaces, safe page-table ownership, and guarded user-copy routines.
 4. Implement preemptible scheduling, context switching, thread lifecycle and wait queues.
-5. Implement a robust kernel heap and virtual memory allocators.
-6. Replace the test RAM filesystem with a VFS and persistent storage drivers.
-7. Implement PCI enumeration and a consistent device/driver model.
+5. Grow the fixed early heap into a virtual-memory-backed kernel allocator.
+6. Replace the flat test RAM filesystem with a VFS, mount model and persistent storage.
+7. Turn PCI enumeration into a device/driver model with safe BAR ownership and DMA APIs.
 8. Add a native user ABI and a minimal first-party userspace.
 9. Only after the native ABI stabilizes, implement Linux and Darwin compatibility layers.
 
