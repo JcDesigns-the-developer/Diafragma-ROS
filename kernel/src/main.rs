@@ -1,7 +1,7 @@
 // rust is intresting i have been coding in C so long and honestly when i moved here
 // i have a singel line to describe how rust feels
 // C but they removed the floor
-//nothing more thats genuinly how it feels, its very familiar but different
+//nothing more thats genuinly how it feels, it is very familiar but different
 //there was never a floor in C either but they tell you that there is 
 // rust just tells you straigth out that there is no floor
 
@@ -28,6 +28,7 @@ mod ramfs;
 mod mm;
 mod gfx;
 mod de;
+mod sync;
 
 
 use core::arch::asm;
