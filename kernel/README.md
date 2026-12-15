@@ -12,6 +12,7 @@ The current source includes:
 - Allocation-free synchronization primitives: regular spin locks and IRQ-save guards.
 - PIT channel 0 timer at 100 Hz, timer IRQ0 routing, monotonic ticks, uptime, and interrupt-driven sleep.
 - A fixed 1 MiB kernel heap with 16-byte aligned first-fit allocation, boundary-tag splitting, and adjacent-block coalescing.
+- PCI Configuration Mechanism #1 enumeration across all 256 buses, with a bounded device registry, class/BAR discovery, serialized config-space transactions, and a native `pci` / `lspci` inspection command.
 - PS/2 keyboard input.
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
@@ -29,7 +30,7 @@ The primitive does **not** mask interrupts, provide priority inheritance, or sup
 
 The physical frame allocator uses IRQ-save guards to serialize bitmap and counter updates without allowing a local interrupt to deadlock on the allocator. Frame clearing occurs after the allocator lock is released.
 
-The PIT timebase is currently a 100 Hz early-boot clock. It exposes monotonic ticks, millisecond uptime, and a sleep primitive for ordinary interrupt-enabled kernel context. It is not a high-resolution clock or a scheduler tick switch yet. The 1 MiB heap is an explicit allocation API, not a Rust global allocator; it is intended to provide early kernel allocations while virtual memory is developed.
+PCI support currently performs safe bounded enumeration and records BAR values; it does not yet claim devices, size BARs, configure bus mastering, or provide device drivers. The PIT timebase is currently a 100 Hz early-boot clock. It exposes monotonic ticks, millisecond uptime, and a sleep primitive for ordinary interrupt-enabled kernel context. It is not a high-resolution clock or a scheduler tick switch yet. The 1 MiB heap is an explicit allocation API, not a Rust global allocator; it is intended to provide early kernel allocations while virtual memory is developed.
 
 ## Immediate engineering priorities
 1. Define global lock ordering and add per-CPU interrupt state before SMP bring-up.
