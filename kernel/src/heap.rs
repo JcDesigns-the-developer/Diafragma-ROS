@@ -273,3 +273,69 @@ pub fn stats() -> Option<HeapStats> {
         allocations,
     })
 }
+
+
+/// Exercise splitting, alignment, writes, frees, and full coalescing.
+///
+/// Intended for early boot diagnostics. It returns false on any allocator
+/// invariant failure and leaves the arena in its original empty state.
+pub fn self_test() -> bool {
+    let Some(before) = stats() else {
+        return false;
+    };
+
+    let Some(a) = alloc(1) else {
+        return false;
+    };
+    let Some(b) = alloc(64) else {
+        unsafe { dealloc(a); }
+        return false;
+    };
+    let Some(c) = alloc(4097) else {
+        unsafe {
+            dealloc(b);
+            dealloc(a);
+        }
+        return false;
+    };
+
+    let aligned = (a.as_ptr() as usize) % ALIGN == 0
+        && (b.as_ptr() as usize) % ALIGN == 0
+        && (c.as_ptr() as usize) % ALIGN == 0
+        && a != b
+        && b != c
+        && a != c;
+
+    // SAFETY: each pointer is a distinct live allocation of the requested
+    // size and is exclusively owned by this test.
+    unsafe {
+        a.as_ptr().write(0xA5);
+        core::ptr::write_bytes(b.as_ptr(), 0x5A, 64);
+        core::ptr::write_bytes(c.as_ptr(), 0xC3, 4097);
+    }
+
+    // SAFETY: verify only bytes within the corresponding live allocations.
+    let contents_ok = unsafe {
+        a.as_ptr().read() == 0xA5
+            && (0..64).all(|i| b.as_ptr().add(i).read() == 0x5A)
+            && (0..4097).all(|i| c.as_ptr().add(i).read() == 0xC3)
+    };
+
+    // Deliberately free out of allocation order to exercise both directions
+    // of adjacent-block coalescing.
+    unsafe {
+        dealloc(b);
+        dealloc(a);
+        dealloc(c);
+    }
+
+    let Some(after) = stats() else {
+        return false;
+    };
+
+    aligned
+        && contents_ok
+        && after.used == before.used
+        && after.allocations == before.allocations
+        && after.largest_free == before.largest_free
+}
