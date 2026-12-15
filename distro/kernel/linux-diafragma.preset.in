@@ -1,0 +1,8 @@
+# mkinitcpio preset for the Diafragma downstream Linux kernel.
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/usr/lib/modules/@KERNEL_RELEASE@/vmlinuz"
+
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux-diafragma.img"
+fallback_image="/boot/initramfs-linux-diafragma-fallback.img"
+fallback_options="-S autodetect"
