@@ -29,6 +29,8 @@ jobs:
       - name: Build ISO in a privileged Arch container
         run: |
           docker run --privileged --security-opt seccomp=unconfined --rm             -v "$GITHUB_WORKSPACE:/workspace"             -w /workspace             archlinux:base-devel             bash -euo pipefail -c '
+              pacman-key --init
+              pacman-key --populate archlinux
               pacman -Sy --noconfirm archlinux-keyring
               pacman -Syu --noconfirm --needed archiso xorriso squashfs-tools dosfstools mtools libisoburn erofs-utils arch-install-scripts git
               bash distro/scripts/build-iso.sh
