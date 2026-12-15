@@ -1,9 +1,0 @@
-Diafragma ROS 0.1
-Debian GNU/Linux 13 (Trixie)
-Architecture: amd64
-Kernel: Debian linux-image-amd64 (upstream Linux)
-Desktop foundation: XFCE
-Installer framework: Calamares
-Package manager: APT / dpkg
-
-This file identifies the first distribution foundation. It is not a release certification.
