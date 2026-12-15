@@ -1,0 +1,15 @@
+/.build/
+/binary/
+/chroot/
+/cache/
+/*.iso
+/*.iso.*
+/*.contents
+/*.packages
+/*.zsync
+/config/all
+/config/bootstrap
+/config/binary
+/config/chroot
+/config/common
+/config/source
