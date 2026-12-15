@@ -31,6 +31,7 @@ mod de;
 mod sync;
 mod time;
 mod heap;
+mod pci;
 
 
 use core::arch::asm;
@@ -44,10 +45,11 @@ const DE_ENABLE: bool = true; //set to false if you want normal shell instead :D
 // okay when i update this main ill fix it so first to be fixed 
 #[panic_handler] fn panic(info: &PanicInfo) -> ! { /*taken from my old panic.c*/ serial::ser_puts("\nPANIC: "); let _ = info; serial::ser_puts("something failed so shit de...\n"); if fb::fb_on() { fb::fb_puts("\nPANIC RIP :c\n"); } halt() }
 #[unsafe(no_mangle)] pub extern "C" fn _start() -> ! {
+    unsafe { asm!("cli", options(nomem, nostack)); }
     serial::ser_init();
     let has_fb = fb::fb_init();
     if has_fb { gfx::init(); }
-    gdt::gdt_init(); serial::ser_puts("gdt running :3\n"); paging::paging_probe(); mm::init(); idt::idt_init(); pic::pic_init(); time::init(); ps2::ps2_init(); syscall::syscall_init(); ramfs::ramfs_init(); heap::init(); if heap::self_test() { serial::ser_puts("heap: allocator self-test passed\n"); } else { serial::ser_puts("heap: allocator self-test FAILED\n"); } serial::ser_puts("hhdm="); if crate::limine::hhdm().is_some() { serial::ser_puts("ok "); } else { serial::ser_puts("NONE\n"); } serial::ser_puts("exec="); if crate::limine::exec_bases().is_some() { serial::ser_puts("ok\n"); } else { serial::ser_puts("NONE\n"); } user::user_entry();
+    gdt::gdt_init(); serial::ser_puts("gdt running :3\n"); paging::paging_probe(); mm::init(); pci::init(); idt::idt_init(); pic::pic_init(); time::init(); ps2::ps2_init(); syscall::syscall_init(); ramfs::ramfs_init(); heap::init(); if heap::self_test() { serial::ser_puts("heap: allocator self-test passed\n"); } else { serial::ser_puts("heap: allocator self-test FAILED\n"); } serial::ser_puts("hhdm="); if crate::limine::hhdm().is_some() { serial::ser_puts("ok "); } else { serial::ser_puts("NONE\n"); } serial::ser_puts("exec="); if crate::limine::exec_bases().is_some() { serial::ser_puts("ok\n"); } else { serial::ser_puts("NONE\n"); } user::user_entry();
     unsafe { //mark ustack 2 pages + stub 1 page u verify before-> after still cpl0 so you cant exploit it yet
         let h = b"0123456789ABCDEF";
         let mut ph = |n: u64| {
