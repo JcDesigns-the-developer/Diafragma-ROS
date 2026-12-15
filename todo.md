@@ -11,8 +11,14 @@ Diafragma is an independent operating system with its own Rust kernel, native us
 - [x] Limine boot path.
 - [x] GDT and IDT initialization.
 - [x] Paging inspection and early page-table operations.
-- [x] Physical frame allocator foundation.
-- [x] PS/2 keyboard input.
+- [x] Physical frame allocator foundation with IRQ-safe synchronization and managed-frame tracking.
+- [x] IRQ-save spin locks with RAII restoration of the prior interrupt state.
+- [x] PIT timer IRQ0 at 100 Hz, monotonic ticks, uptime and interrupt-driven sleep primitive.
+- [x] Fixed 1 MiB kernel heap with splitting/coalescing and a boot-time allocator self-test.
+- [x] Boot CPU identification and CPUID feature discovery.
+- [x] PCI configuration-space enumeration and bounded device registry.
+- [x] PS/2 keyboard input with synchronized kernel/user queues and overflow counters.
+- [x] Serialized COM1 logging.
 - [x] Framebuffer text and basic graphics.
 - [x] RAM filesystem and basic file syscalls.
 - [x] SYSCALL/SYSRET entry path and experimental ring-3 test code.
@@ -25,15 +31,16 @@ Diafragma is an independent operating system with its own Rust kernel, native us
 - [ ] Implement task/process/thread structures and lifecycle.
 - [ ] Implement ring-3 isolation, per-process address spaces and safe user-copy routines.
 - [ ] Replace fixed test stacks with per-thread kernel/user stacks.
-- [ ] Implement timers, sleep, wait queues and synchronization primitives.
-- [ ] Implement kernel heap allocation and robust physical/virtual memory management.
+- [x] Implement early timer, uptime, sleep primitive and IRQ-safe synchronization primitives.
+- [ ] Implement scheduler-integrated wait queues and timeout management.
+- [x] Implement a fixed early kernel heap arena; [ ] implement growable virtual-memory-backed heap.
 - [ ] Add SMP initialization and per-CPU state.
 - [ ] Add panic reporting, kernel logs and crash diagnostics.
 
 ## Phase 2 — Native operating-system services
 - [ ] Design a stable VFS interface and mount model.
 - [ ] Implement persistent block storage, partition discovery and a native filesystem.
-- [ ] Add PCI enumeration and a driver model.
+- [x] Add PCI configuration-space enumeration; [ ] implement the device/driver model.
 - [ ] Add AHCI/NVMe storage support.
 - [ ] Add USB host, HID keyboard and mouse support.
 - [ ] Add graphics/display and audio device abstractions.
