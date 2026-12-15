@@ -33,3 +33,7 @@ Do not use Smithay or another Linux compositor framework as the OS desktop found
 | yellow | `#E8D5A6` |
 
 The desktop should feel like a polished OS configuration, not a reskinned Linux desktop.
+
+## Design specification
+
+The complete visual and interaction direction is documented in [Quiet Motion](../docs/design/quiet-motion.md). Treat that document as the source of truth for the desktop's visual language and interaction principles.
