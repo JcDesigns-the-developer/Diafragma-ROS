@@ -267,3 +267,17 @@ pub fn init() -> bool {
 pub fn mount_count() -> usize {
     MOUNTS.lock().count
 }
+
+
+/// Exercise canonicalization rules without touching filesystem contents.
+pub fn self_test() -> bool {
+    let first = canonicalize(b"//apps/../test.txt");
+    let second = canonicalize(b"foo//./bar/../baz");
+    let root = canonicalize(b"/../../");
+    let invalid = canonicalize(b"/bad\x01path");
+
+    matches!(first, Some(path) if path.as_bytes() == b"/test.txt")
+        && matches!(second, Some(path) if path.as_bytes() == b"/foo/baz")
+        && matches!(root, Some(path) if path.is_root())
+        && invalid.is_none()
+}
