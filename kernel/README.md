@@ -18,6 +18,7 @@ The current source includes:
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
 - A serialized, bounded RAM filesystem with per-descriptor offsets, page-backed file contents, and live usage statistics.
+- Native VFS path canonicalization, root mount namespace, mount resolution, and file-operation routing over the RAMFS backend.
 - Serialized COM1 logging so concurrent kernel messages do not interleave.
 - Experimental SYSCALL/SYSRET entry and dispatch.
 - Experimental ring-3 user code and user page marking.
