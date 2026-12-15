@@ -1,5 +1,7 @@
 # Diafragma OS — engineering roadmap
 
+**Scale target:** [200K+ LOC engineering program](docs/engineering/200k-line-program.md).
+
 Diafragma is an independent operating system with its own Rust kernel, native userland and first-party desktop. It is not a Linux distribution. Linux and macOS application support are compatibility layers above Diafragma's own kernel.
 
 **Product target:** [Diafragma Premium Experience](docs/product/premium-experience.md)
