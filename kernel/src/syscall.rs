@@ -225,6 +225,9 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             kdec(fraction);
             kputs(b" seconds\n");
             kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
+        } else if s == b"input" {
+            kputs(b"keyboard queue dropped (kernel): "); kdec(crate::ps2::dropped_kernel()); kputs(b"\n");
+            kputs(b"keyboard queue dropped (user): "); kdec(crate::ps2::dropped_user()); kputs(b"\n");
         } else if s == b"fs" {
             let stats = crate::ramfs::stats();
             kputs(b"RAMFS files: "); kdec(stats.files as u64); kputs(b"\n");
