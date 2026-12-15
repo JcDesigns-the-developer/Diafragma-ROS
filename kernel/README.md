@@ -8,7 +8,8 @@ The current source includes:
 - Limine boot requests and entry point.
 - GDT and IDT setup.
 - Early paging inspection and page-table manipulation.
-- Physical frame allocator foundation.
+- Physical frame allocator foundation, protected by the kernel spin lock.
+- Allocation-free synchronization primitive with acquire/release ordering.
 - PS/2 keyboard input.
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
@@ -18,15 +19,24 @@ The current source includes:
 
 These are early kernel experiments. They do not yet constitute a secure or general-purpose process environment.
 
+## Synchronization contract
+
+The sync::SpinLock<T> primitive provides mutual exclusion between CPUs without requiring a heap or scheduler. Its guard releases the lock through RAII and uses acquire/release memory ordering.
+
+The primitive does **not** mask interrupts, provide priority inheritance, or support recursive acquisition. Code that can be entered from both normal execution and an interrupt handler must not use this lock until an IRQ-save locking layer exists. Keep critical sections short and never hold a spin lock while waiting for hardware or performing slow I/O.
+
+The physical frame allocator uses this primitive to serialize bitmap and counter updates. Frame clearing occurs after the allocator lock is released.
+
 ## Immediate engineering priorities
-1. Audit syscall entry/exit, register preservation, user-pointer validation and privilege transitions.
-2. Implement real per-process address spaces and safe page-table ownership.
-3. Implement preemptible scheduling, context switching, thread lifecycle and wait queues.
-4. Implement a robust kernel heap and physical/virtual memory allocators.
-5. Replace the test RAM filesystem with a VFS and persistent storage drivers.
-6. Implement PCI enumeration and a consistent device/driver model.
-7. Add a native user ABI and a minimal first-party userspace.
-8. Only after the native ABI stabilizes, implement Linux and Darwin compatibility layers.
+1. Add IRQ-save locking and define lock ordering before introducing interrupt-driven shared kernel services.
+2. Audit syscall entry/exit, register preservation, user-pointer validation and privilege transitions.
+3. Implement real per-process address spaces and safe page-table ownership.
+4. Implement preemptible scheduling, context switching, thread lifecycle and wait queues.
+5. Implement a robust kernel heap and virtual memory allocators.
+6. Replace the test RAM filesystem with a VFS and persistent storage drivers.
+7. Implement PCI enumeration and a consistent device/driver model.
+8. Add a native user ABI and a minimal first-party userspace.
+9. Only after the native ABI stabilizes, implement Linux and Darwin compatibility layers.
 
 ## Kernel policy
 
