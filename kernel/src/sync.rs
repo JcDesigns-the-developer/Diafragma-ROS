@@ -22,7 +22,7 @@ fn irq_save() -> u64 {
             "pop {}",
             "cli",
             out(reg) flags,
-            options(nomem)
+            options(nomem, nostack)
         );
     }
     flags
@@ -32,7 +32,7 @@ fn irq_save() -> u64 {
 fn irq_restore(flags: u64) {
     if flags & RFLAGS_IF != 0 {
         // SAFETY: only re-enable interrupts when this context entered with IF set.
-        unsafe { core::arch::asm!("sti", options(nomem, nostack, preserves_flags)); }
+        unsafe { core::arch::asm!("sti", options(nomem, nostack)); }
     }
 }
 
