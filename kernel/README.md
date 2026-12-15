@@ -14,7 +14,7 @@ The current source includes:
 - A fixed 1 MiB kernel heap with 16-byte aligned first-fit allocation, boundary-tag splitting, and adjacent-block coalescing.
 - Boot CPU identification and CPUID feature discovery (APIC, x2APIC, NX, SYSCALL, SMEP/SMAP, SSE/AVX, invariant TSC, and related capabilities), exposed through a native `cpu` command.
 - PCI Configuration Mechanism #1 enumeration across all 256 buses, with a bounded device registry, class/BAR discovery, serialized config-space transactions, and a native `pci` / `lspci` inspection command.
-- PS/2 keyboard input.
+- PS/2 keyboard input with separate kernel/user raw queues protected by IRQ-save locks, overflow counters, and queue diagnostics.
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
 - A serialized, bounded RAM filesystem with per-descriptor offsets, page-backed file contents, and live usage statistics.
