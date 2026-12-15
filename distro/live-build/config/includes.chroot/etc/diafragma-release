@@ -1,0 +1,5 @@
+NAME="Diafragma ROS"
+VERSION="0.1"
+BASE="Debian GNU/Linux 13 (Trixie)"
+ARCHITECTURE="amd64"
+PROJECT_URL="https://github.com/JcDesigns-the-developer/Diafragma-ROS"
