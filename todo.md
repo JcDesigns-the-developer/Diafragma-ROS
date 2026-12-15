@@ -38,7 +38,7 @@ Diafragma is an independent operating system with its own Rust kernel, native us
 - [ ] Add panic reporting, kernel logs and crash diagnostics.
 
 ## Phase 2 — Native operating-system services
-- [ ] Design a stable VFS interface and mount model.
+- [x] Implement initial VFS path canonicalization and root RAMFS mount namespace; [ ] add directory nodes, stable backend interfaces and mount lifecycle.
 - [ ] Implement persistent block storage, partition discovery and a native filesystem.
 - [x] Add PCI configuration-space enumeration; [ ] implement the device/driver model.
 - [ ] Add AHCI/NVMe storage support.
