@@ -12,6 +12,7 @@ The current source includes:
 - Allocation-free synchronization primitives: regular spin locks and IRQ-save guards.
 - PIT channel 0 timer at 100 Hz, timer IRQ0 routing, monotonic ticks, uptime, and interrupt-driven sleep.
 - A fixed 1 MiB kernel heap with 16-byte aligned first-fit allocation, boundary-tag splitting, and adjacent-block coalescing.
+- Boot CPU identification and CPUID feature discovery (APIC, x2APIC, NX, SYSCALL, SMEP/SMAP, SSE/AVX, invariant TSC, and related capabilities), exposed through a native `cpu` command.
 - PCI Configuration Mechanism #1 enumeration across all 256 buses, with a bounded device registry, class/BAR discovery, serialized config-space transactions, and a native `pci` / `lspci` inspection command.
 - PS/2 keyboard input.
 - Framebuffer text and graphics primitives.
@@ -20,7 +21,7 @@ The current source includes:
 - Experimental ring-3 user code and user page marking.
 - A basic kernel-owned command path.
 
-These are early kernel experiments. They do not yet constitute a secure or general-purpose process environment.
+These are early kernel experiments. CPU feature detection is informational only; optional features are not enabled until their architectural state is managed. PCI discovery does not yet claim devices or start drivers. These foundations do not yet constitute a secure or general-purpose process environment.
 
 ## Synchronization contract
 
