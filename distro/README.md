@@ -1,29 +1,28 @@
 # Diafragma ROS
 
-Diafragma ROS is an independent Linux distribution project by JCDesigns.
+Diafragma ROS is an independent **Arch Linux-based** distribution project by JCDesigns.
 
-The distribution is built on the **upstream Linux kernel** and Debian 13 (Trixie). The existing Rust kernel in the repository remains an experimental kernel project; it is not used as the Linux distribution kernel.
+The Linux edition uses the upstream Linux kernel and Arch Linux's rolling-release package ecosystem (pacman). The original Rust kernel in this repository remains a separate experimental hobby kernel; it is not the kernel used by this Linux distribution.
 
 ## Current foundation
 
-- Debian Live / live-build image pipeline for x86-64 (amd64).
-- Upstream Debian Linux kernel and firmware packages.
-- XFCE desktop session as the initial, reliable desktop foundation.
+- Arch Linux archiso profile for x86-64.
+- Upstream Arch linux kernel and linux-firmware.
+- XFCE desktop session as a dependable initial desktop.
+- LightDM graphical login.
 - NetworkManager for wired and wireless networking.
-- Calamares graphical installer framework.
-- Debian APT repositories and native .deb package management.
-- Reproducible GitHub Actions ISO build and artifact upload.
+- archinstall as the initial installation path (terminal-based).
+- Pacman and the official Arch repositories.
+- GitHub Actions ISO build using a privileged Arch Linux build container.
 
-This is the first distribution foundation, not a claim that every planned OS feature is complete. The first ISO must pass CI and be tested in a virtual machine before it should be considered installable or production-ready.
+This is the first distribution foundation, not a claim that every planned OS feature is complete. The ISO must pass CI and be tested in a virtual machine before it should be considered installable or production-ready. The initial installer is archinstall, not a custom graphical Diafragma installer.
 
-## Build requirements
+## Build
 
-Build on Debian 13 (Trixie) or a compatible Debian environment with root access:
+On Arch Linux install the build dependencies:
 
 ```sh
-sudo apt update
-sudo apt install live-build debootstrap xorriso squashfs-tools \
-  grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
+sudo pacman -Syu --needed archiso xorriso squashfs-tools dosfstools mtools libisoburn erofs-utils arch-install-scripts git
 ```
 
 From the repository root:
@@ -32,39 +31,25 @@ From the repository root:
 sudo bash ./distro/scripts/build-iso.sh
 ```
 
-The expected output is:
+The ISO and SHA-256 checksum are written to distro/archiso/out/.
 
-`distro/live-build/live-image-amd64.hybrid.iso`
+## VM testing
 
-The script prints a SHA-256 checksum when the build completes.
-
-## Test in a VM
-
-Use a UEFI-capable virtual machine with at least 4 GB RAM and 2 CPU cores. Boot the ISO without attaching a writable host disk first. Verify:
-
-1. The ISO boots in UEFI mode (and BIOS mode if available).
-2. The live desktop starts and the keyboard, mouse, display and terminal work.
-3. NetworkManager can connect to a virtual Ethernet network.
-4. APT can refresh package metadata.
-5. Calamares launches and correctly detects the virtual disk.
-
-Only test installation against a disposable virtual disk. Installing an OS can erase the selected disk.
+Use a UEFI-capable VM with at least 4 GB RAM and 2 CPU cores. Boot without a writable host disk first. Verify BIOS/UEFI boot, LightDM/XFCE, input, audio, NetworkManager, pacman synchronization and archinstall detection. Only install to a disposable virtual disk; installation can erase the selected disk.
 
 ## Repository layout
 
-- `kernel/` — original experimental Rust kernel and framebuffer desktop work.
-- `distro/live-build/` — Debian Live image configuration.
-- `distro/scripts/` — local build and ISO validation scripts.
-- `.github/workflows/build-iso.yml` — automated ISO build.
+- kernel/ — original experimental Rust kernel and framebuffer desktop.
+- distro/archiso/ — Archiso profile, packages and live-root configuration.
+- distro/scripts/ — local build and ISO validation scripts.
+- .github/workflows/build-iso.yml — automated ISO build.
 
 ## Design direction
 
-The initial image uses XFCE to provide a dependable, usable desktop while the Diafragma desktop is developed as a separate userspace project. The target visual direction is restrained: dark surfaces, readable typography, subtle pink/lavender accents, and no unnecessary visual effects.
+XFCE is the temporary dependable desktop while the Diafragma desktop is developed separately. The target visual direction is restrained: dark surfaces, readable typography, subtle pink/lavender accents, and no unnecessary visual effects.
 
-## Roadmap
+See ROADMAP.md for planned work.
 
-See [ROADMAP.md](ROADMAP.md).
+## Licensing
 
-## License
-
-The distribution configuration in this repository is provided under the repository's license. Debian, Linux, XFCE, Calamares and included applications retain their own upstream licenses and trademarks.
+Arch Linux, the Linux kernel, XFCE, LightDM and included applications retain their own upstream licenses and trademarks.
