@@ -176,13 +176,13 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             kputs(b"timer ticks: "); kdec(crate::time::ticks()); kputs(b"\n");
         } else if s == b"heap" {
             if let Some(stats) = crate::heap::stats() {
-                kputs(b"kernel heap capacity: "); kdec(stats.capacity as u64); kputs(b" bytes\\n");
-                kputs(b"allocated payload: "); kdec(stats.used as u64); kputs(b" bytes\\n");
-                kputs(b"free payload: "); kdec(stats.free as u64); kputs(b" bytes\\n");
-                kputs(b"largest free block: "); kdec(stats.largest_free as u64); kputs(b" bytes\\n");
-                kputs(b"live allocations: "); kdec(stats.allocations as u64); kputs(b"\\n");
+                kputs(b"kernel heap capacity: "); kdec(stats.capacity as u64); kputs(b" bytes\n");
+                kputs(b"allocated payload: "); kdec(stats.used as u64); kputs(b" bytes\n");
+                kputs(b"free payload: "); kdec(stats.free as u64); kputs(b" bytes\n");
+                kputs(b"largest free block: "); kdec(stats.largest_free as u64); kputs(b" bytes\n");
+                kputs(b"live allocations: "); kdec(stats.allocations as u64); kputs(b"\n");
             } else {
-                kputs(b"kernel heap is not initialized\\n");
+                kputs(b"kernel heap is not initialized\n");
             }
         } else if s == b"mem" {
             let (total, free) = crate::mm::stats();
