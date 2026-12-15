@@ -1,0 +1,53 @@
+pkgname=linux-diafragma
+pkgver=7.0.r0.g0000000
+pkgrel=1
+pkgdesc="Diafragma's downstream Linux kernel built from upstream stable Linux"
+arch=('x86_64')
+url="https://www.kernel.org/"
+license=('GPL-2.0-only')
+makedepends=('bc' 'cpio' 'git' 'kmod' 'libelf' 'openssl' 'pahole' 'perl' 'python' 'rsync' 'tar' 'xz' 'zstd' 'flex' 'bison')
+depends=('coreutils' 'kmod' 'mkinitcpio')
+optdepends=('linux-firmware: firmware for supported hardware')
+options=('!strip')
+_srcname="linux-stable"
+source=("${_srcname}::git+https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git#branch=master"
+        "config.fragment"
+        "linux-diafragma.preset.in")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+pkgver() {
+    cd "${srcdir}/${_srcname}"
+    local upstream
+    upstream="$(make -s kernelversion | tr '-' '_')"
+    printf '%s.r%s.g%s\n' "$upstream" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd "${srcdir}/${_srcname}"
+    make defconfig
+    scripts/kconfig/merge_config.sh -m .config "${srcdir}/config.fragment"
+    make olddefconfig
+}
+
+build() {
+    cd "${srcdir}/${_srcname}"
+    make -j"$(nproc)" LOCALVERSION= bzImage modules
+}
+
+package() {
+    cd "${srcdir}/${_srcname}"
+    local kernver
+    kernver="$(make -s kernelrelease LOCALVERSION=)"
+    local moddir="$pkgdir/usr/lib/modules/$kernver"
+
+    make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 modules_install
+
+    install -Dm644 arch/x86/boot/bzImage "$moddir/vmlinuz"
+    install -Dm644 System.map "$moddir/System.map"
+    install -Dm644 .config "$moddir/config"
+    install -Dm644 "$srcdir/linux-diafragma.preset.in" "$pkgdir/etc/mkinitcpio.d/linux-diafragma.preset"
+    sed -i "s|@KERNEL_RELEASE@|$kernver|g" "$pkgdir/etc/mkinitcpio.d/linux-diafragma.preset"
+
+    install -Dm644 LICENSES/preferred/GPL-2.0 "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+    install -Dm644 "$srcdir/config.fragment" "$pkgdir/usr/share/doc/$pkgname/config.fragment"
+}
