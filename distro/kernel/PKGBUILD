@@ -1,6 +1,7 @@
 pkgname=linux-diafragma
 pkgver=7.0.r0.g0000000
 pkgrel=1
+install=linux-diafragma.install
 pkgdesc="Diafragma's downstream Linux kernel built from upstream stable Linux"
 arch=('x86_64')
 url="https://www.kernel.org/"
@@ -12,8 +13,9 @@ options=('!strip')
 _srcname="linux-stable"
 source=("${_srcname}::git+https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git#branch=master"
         "config.fragment"
-        "linux-diafragma.preset.in")
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+        "linux-diafragma.preset.in"
+        "linux-diafragma.install")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 pkgver() {
     cd "${srcdir}/${_srcname}"
