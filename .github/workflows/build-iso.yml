@@ -1,0 +1,56 @@
+name: Build Diafragma ROS ISO
+
+on:
+  push:
+    branches:
+      - main
+      - distro/linux-foundation
+    paths:
+      - "distro/**"
+      - ".github/workflows/build-iso.yml"
+  pull_request:
+    paths:
+      - "distro/**"
+      - ".github/workflows/build-iso.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie-slim
+    timeout-minutes: 240
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git live-build debootstrap xorriso squashfs-tools \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux \
+            syslinux-common file
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build bootable ISO
+        run: bash distro/scripts/build-iso.sh
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: diafragma-ros-amd64-iso
+          path: distro/live-build/live-image-amd64.hybrid.iso
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: diafragma-ros-checksum
+          path: distro/live-build/live-image-amd64.hybrid.iso.sha256
+          if-no-files-found: ignore
