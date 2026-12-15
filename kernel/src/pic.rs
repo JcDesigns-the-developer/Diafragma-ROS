@@ -10,7 +10,7 @@ pub fn pic_init() { //i bet yall want to understand so ill comment this time for
         outb(0x21, 0x20); outb(0xA1, 0x28); //vector offset by 32+40 so irq is 33 :3
         outb(0x21, 0x04); outb(0xA1, 0x02); // cascade and slave at irq2
         outb(0x21, 0x01); outb(0xA1, 0x01); // 8086 mode instead of MCS80 shit
-        outb(0x21, 0xFD); outb(0xA1, 0xFF); //mask all except IRQ1 on master 0xFD means only keyboiard talsk
+        outb(0x21, 0xFC); outb(0xA1, 0xFF); //unmask IRQ0 (PIT) and IRQ1 (keyboard)
     }
 }
 
