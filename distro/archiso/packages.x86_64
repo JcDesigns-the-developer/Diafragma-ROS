@@ -5,6 +5,7 @@ linux-firmware
 mkinitcpio
 mkinitcpio-archiso
 grub
+syslinux
 efibootmgr
 arch-install-scripts
 archinstall
