@@ -196,6 +196,7 @@ pub fn init() {
     }
 
     allocator.total = allocator.free;
+    drop(allocator);
     crate::serial::ser_puts("mm: physical frame allocator initialized\n");
 }
 
