@@ -29,7 +29,7 @@ sudo apt install live-build debootstrap xorriso squashfs-tools \
 From the repository root:
 
 ```sh
-sudo ./distro/scripts/build-iso.sh
+sudo bash ./distro/scripts/build-iso.sh
 ```
 
 The expected output is:
