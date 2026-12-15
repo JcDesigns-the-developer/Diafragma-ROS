@@ -17,6 +17,7 @@ The current source includes:
 - PS/2 keyboard input.
 - Framebuffer text and graphics primitives.
 - Small in-memory filesystem.
+- A serialized, bounded RAM filesystem with per-descriptor offsets, page-backed file contents, and live usage statistics.
 - Experimental SYSCALL/SYSRET entry and dispatch.
 - Experimental ring-3 user code and user page marking.
 - A basic kernel-owned command path.
