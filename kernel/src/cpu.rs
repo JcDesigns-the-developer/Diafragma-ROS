@@ -92,8 +92,8 @@ static CPU_INFO: SpinLock<CpuInfo> = SpinLock::new(CpuInfo::empty());
 /// Detect the boot processor's identity and supported architectural features.
 pub fn init() {
     // SAFETY: CPUID is available in x86-64 mode.
-    let basic = unsafe { __cpuid(0) };
-    let extended = unsafe { __cpuid(0x8000_0000) };
+    let basic = __cpuid(0);
+    let extended = __cpuid(0x8000_0000);
 
     let mut info = CpuInfo::empty();
     info.max_basic_leaf = basic.eax;
@@ -105,7 +105,7 @@ pub fn init() {
 
     if info.max_basic_leaf >= 1 {
         // SAFETY: leaf 1 is advertised by the processor.
-        let leaf = unsafe { __cpuid(1) };
+        let leaf = __cpuid(1);
         info.signature = leaf.eax;
 
         let base_family = (leaf.eax >> 8) & 0xF;
@@ -136,7 +136,7 @@ pub fn init() {
 
     if info.max_basic_leaf >= 7 {
         // SAFETY: leaf 7 is advertised by the processor.
-        let leaf = unsafe { core::arch::x86_64::__cpuid_count(7, 0) };
+        let leaf = core::arch::x86_64::__cpuid_count(7, 0);
         info.features.avx2 = leaf.ebx & (1 << 5) != 0;
         info.features.smep = leaf.ebx & (1 << 7) != 0;
         info.features.invpcid = leaf.ebx & (1 << 10) != 0;
@@ -145,7 +145,7 @@ pub fn init() {
 
     if info.max_extended_leaf >= 0x8000_0001 {
         // SAFETY: extended leaf 0x80000001 is advertised by the processor.
-        let leaf = unsafe { core::arch::x86_64::__cpuid(0x8000_0001) };
+        let leaf = core::arch::x86_64::__cpuid(0x8000_0001);
         info.features.syscall = leaf.edx & (1 << 11) != 0;
         info.features.nx = leaf.edx & (1 << 20) != 0;
         info.features.one_gib_pages = leaf.edx & (1 << 26) != 0;
@@ -154,14 +154,14 @@ pub fn init() {
 
     if info.max_extended_leaf >= 0x8000_0007 {
         // SAFETY: extended leaf 0x80000007 is advertised by the processor.
-        let leaf = unsafe { core::arch::x86_64::__cpuid(0x8000_0007) };
+        let leaf = core::arch::x86_64::__cpuid(0x8000_0007);
         info.features.invariant_tsc = leaf.edx & (1 << 8) != 0;
     }
 
     if info.max_extended_leaf >= 0x8000_0004 {
         for index in 0..3 {
             // SAFETY: all three brand-string leaves are advertised.
-            let leaf = unsafe { core::arch::x86_64::__cpuid(0x8000_0002 + index) };
+            let leaf = core::arch::x86_64::__cpuid(0x8000_0002 + index);
             let words = [leaf.eax, leaf.ebx, leaf.ecx, leaf.edx];
             for (word_index, word) in words.iter().enumerate() {
                 let offset = index as usize * 16 + word_index * 4;
