@@ -1,4 +1,4 @@
-# Base system and boot
+# Base system and recovery kernel
 base
 linux
 linux-firmware
@@ -13,9 +13,10 @@ sudo
 git
 base-devel
 
-# Desktop
+# Temporary dependable live desktop (kept until Diafragma Desktop is boot-tested)
 xorg-server
 xorg-xinit
+xorg-xwayland
 xfce4
 xfce4-goodies
 lightdm
@@ -30,7 +31,12 @@ xdg-user-dirs
 xdg-utils
 network-manager-applet
 
-# Graphics and common hardware
+# Wayland platform and first-party compositor prerequisites
+wayland
+wayland-protocols
+libinput
+libxkbcommon
+seatd
 mesa
 vulkan-radeon
 vulkan-intel
@@ -39,6 +45,18 @@ xf86-video-intel
 xf86-video-nouveau
 amd-ucode
 intel-ucode
+
+# Wayland desktop utilities (not a compositor or desktop environment)
+foot
+fuzzel
+mako
+grim
+slurp
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+qt5-wayland
+qt6-wayland
 
 # Networking
 networkmanager
@@ -59,8 +77,10 @@ wireplumber
 alsa-utils
 pavucontrol
 
-# Applications and utilities
+# Linux application compatibility and utilities
 firefox
+flatpak
+fuse2
 htop
 vim
 nano
