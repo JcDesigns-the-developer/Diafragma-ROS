@@ -178,6 +178,23 @@ fn do_cmd(ptr: u64, len: u64) -> u64 { //kernel cmd table just for comparing so 
             let mut kb = [0u8; 256];
             let n = crate::ramfs::list(&mut kb) as usize;
             kputs(&kb[..n]); //ramfs::list alredy puts a newline after every name wooo
+        } else if s == b"cpu" {
+            let info = crate::cpu::info();
+            kputs(b"CPU vendor: "); kputs(&info.vendor); kputs(b"\n");
+            kputs(b"CPU brand: "); kputs(&info.brand[..info.brand_len()]); kputs(b"\n");
+            kputs(b"family "); kdec(info.family as u64);
+            kputs(b" model "); kdec(info.model as u64);
+            kputs(b" stepping "); kdec(info.stepping as u64); kputs(b"\n");
+            kputs(b"APIC "); kputs(if info.features.apic { b"yes\n" } else { b"no\n" });
+            kputs(b"x2APIC "); kputs(if info.features.x2apic { b"yes\n" } else { b"no\n" });
+            kputs(b"NX "); kputs(if info.features.nx { b"yes\n" } else { b"no\n" });
+            kputs(b"SYSCALL "); kputs(if info.features.syscall { b"yes\n" } else { b"no\n" });
+            kputs(b"SMEP "); kputs(if info.features.smep { b"yes\n" } else { b"no\n" });
+            kputs(b"SMAP "); kputs(if info.features.smap { b"yes\n" } else { b"no\n" });
+            kputs(b"SSE2 "); kputs(if info.features.sse2 { b"yes\n" } else { b"no\n" });
+            kputs(b"AVX "); kputs(if info.features.avx { b"yes\n" } else { b"no\n" });
+            kputs(b"AVX2 "); kputs(if info.features.avx2 { b"yes\n" } else { b"no\n" });
+            kputs(b"invariant TSC "); kputs(if info.features.invariant_tsc { b"yes\n" } else { b"no\n" });
         } else if s == b"pci" || s == b"lspci" {
             let count = crate::pci::count();
             kputs(b"PCI functions discovered: "); kdec(count as u64); kputs(b"\n");
